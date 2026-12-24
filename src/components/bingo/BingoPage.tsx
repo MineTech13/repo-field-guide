@@ -1,0 +1,160 @@
+import { useState } from 'preact/hooks';
+import { CATEGORIES, CAT_LABEL, decodeConfig, defaultConfig, encodeConfig, goalPool, MAX_PLAYERS, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
+import { useLive } from '../../live/store';
+import { CompanionPanel } from '../round/CompanionPanel';
+import { Board } from './Board';
+import { loadSaved, save, type Saved } from './useBingo';
+import './bingo.css';
+
+export function BingoPage({ code }: { code?: string }) {
+  const [saved, setState] = useState(loadSaved);
+  const setSaved = (fn: (s: Saved) => Saved) =>
+    setState((s) => {
+      const next = fn(s);
+      save(next);
+      return next;
+    });
+  const cfg = code ? decodeConfig(code) : null;
+  const snap = useLive();
+
+  if (code && !cfg) return <p class="panel">That card link doesn’t work. <a href="#/bingo">Make a new card</a>.</p>;
+  if (!cfg || !code) return <Setup saved={saved} setSaved={setSaved} />;
+  if (!saved.name) return <Join cfg={cfg} setSaved={setSaved} />;
+  return (
+    <>
+      <Board key={code} cfg={cfg} code={code} saved={saved} setSaved={setSaved} />
+      <details class="panel bingo-companion">
+        <summary>Auto-tick from the game (optional companion mod)</summary>
+        <CompanionPanel snap={snap} />
+      </details>
+    </>
+  );
+}
+
+function NameField({ value, onInput }: { value: string; onInput: (v: string) => void }) {
+  return (
+    <label class="bingo-field">
+      <span class="field-label">Your name</span>
+      <input class="search" value={value} maxLength={24} placeholder="Shown to the others" onInput={(e) => onInput((e.target as HTMLInputElement).value)} />
+    </label>
+  );
+}
+
+function Join({ cfg, setSaved }: { cfg: Config; setSaved: (fn: (s: Saved) => Saved) => void }) {
+  const [name, setName] = useState('');
+  return (
+    <form
+      class="panel bingo-join"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setSaved((s) => ({ ...s, name: name.trim() || 'Player' }));
+      }}
+    >
+      <h2>Join the bingo</h2>
+      <p>
+        <b>{MODE_LABEL[cfg.mode]}</b> · {cfg.size}×{cfg.size}. {MODE_HELP[cfg.mode]}
+      </p>
+      <NameField value={name} onInput={setName} />
+      <button class="btn primary">Join</button>
+    </form>
+  );
+}
+
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div class="bingo-field">
+      <span class="field-label">{label}</span>
+      <div class="bingo-seg">
+        {options.map(([v, text]) => (
+          <button type="button" class={value === v ? 'on' : ''} aria-pressed={value === v} onClick={() => onChange(v)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label class="switch small">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) => Saved) => void }) {
+  const [cfg, setCfg] = useState<Config>(() => defaultConfig(randomId()));
+  const [name, setName] = useState(saved.name);
+  const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }));
+  const pool = goalPool(cfg).length;
+  const enough = pool >= neededGoals(cfg);
+  const resume = saved.last ? decodeConfig(saved.last) : null;
+
+  const start = () => {
+    setSaved((s) => ({ ...s, name: name.trim() || 'Player' }));
+    location.hash = `#/bingo/${encodeConfig({ ...cfg, id: randomId() })}`;
+  };
+
+  return (
+    <div class="bingo-setup">
+      <section class="panel">
+        <h2>R.E.P.O. Bingo</h2>
+        <p class="muted">Make a card, send the link, play. Up to {MAX_PLAYERS} players. Works by hand; the companion mod can tick things for you.</p>
+        {resume && (
+          <p>
+            <a class="btn" href={`#/bingo/${saved.last}`}>
+              ↩ Back to your {MODE_LABEL[resume.mode].toLowerCase()} card
+            </a>
+          </p>
+        )}
+        <NameField value={name} onInput={setName} />
+
+        <div class="bingo-field">
+          <span class="field-label">How to play</span>
+          <div class="bingo-modes">
+            {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
+              <button type="button" class={cfg.mode === m ? 'on' : ''} aria-pressed={cfg.mode === m} onClick={() => set({ mode: m })}>
+                <b>{MODE_LABEL[m]}</b>
+                <span>{MODE_HELP[m]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="bingo-field">
+          <span class="field-label">What goes on the card</span>
+          <div class="bingo-cats">
+            {CATEGORIES.map((c) => (
+              <Toggle label={CAT_LABEL[c]} checked={cfg.cats.includes(c)} onChange={(on) => set({ cats: on ? [...cfg.cats, c] : cfg.cats.filter((x) => x !== c) })} />
+            ))}
+          </div>
+          <Toggle label="Only monster combos our modpack can do (the underlined ones)" checked={cfg.pack} onChange={(pack) => set({ pack })} />
+        </div>
+
+        <Choice label="Card size" value={cfg.size} options={[[3, '3×3'], [4, '4×4'], [5, '5×5']]} onChange={(size) => set({ size })} />
+        {cfg.mode !== 'lockout' && <Choice label="To win" value={cfg.win} options={[[1, '1 line'], [2, '2 lines'], [3, '3 lines'], ['all', 'Blackout']]} onChange={(win) => set({ win })} />}
+        <Choice label="Numbers (doors, lids, rounds…)" value={cfg.diff} options={[['chill', 'Chill'], ['normal', 'Full range'], ['chaos', 'Chaos']]} onChange={(diff) => set({ diff })} />
+        <Choice label="Auto-tick valuables when (companion mod)" value={cfg.collect} options={[['haul', 'They’re in the extraction'], ['found', 'You find them']]} onChange={(collect) => set({ collect })} />
+        <Choice label="When you die" value={cfg.pen} options={[['off', 'Nothing'], ['random', 'Lose a random one'], ['choose', 'Choose one to lose']]} onChange={(pen) => set({ pen })} />
+        <Choice label="Re-rolls for squares you hate" value={cfg.rerolls} options={[[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5']]} onChange={(rerolls) => set({ rerolls })} />
+
+        <div class="bingo-field">
+          <Toggle label="Spin to reveal wheel squares" checked={cfg.spin} onChange={(spin) => set({ spin })} />
+          <Toggle label="Unfinished combos reset on a new level (except multi-level ones)" checked={cfg.oneLevel} onChange={(oneLevel) => set({ oneLevel })} />
+          {cfg.size % 2 === 1 && <Toggle label="Free square in the middle" checked={cfg.free} onChange={(free) => set({ free })} />}
+        </div>
+
+        {!enough && (
+          <p class="err-text">
+            Those categories have {pool} goals, but this card needs {neededGoals(cfg)}. Add a category or pick a smaller card.
+          </p>
+        )}
+        <button class="btn primary" disabled={!enough} onClick={start}>
+          Make the card
+        </button>
+      </section>
+    </div>
+  );
+}

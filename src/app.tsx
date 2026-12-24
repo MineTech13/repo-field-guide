@@ -1,6 +1,7 @@
 import { REPO_URL } from './config';
 import { useRoute, useTheme } from './hooks';
 import { AboutPage } from './components/AboutPage';
+import { BingoPage } from './components/bingo/BingoPage';
 import { Encyclopedia } from './components/Encyclopedia';
 import { MapsPage } from './components/MapsPage';
 import { MonsterDetail } from './components/MonsterDetail';
@@ -14,6 +15,7 @@ import { WikiPage } from './components/WikiPage';
 const NAV = [
   { href: '#/', label: 'Round', match: [''] },
   { href: '#/live', label: 'Live', match: ['live'] },
+  { href: '#/bingo', label: 'Bingo', match: ['bingo'] },
   { href: '#/shop', label: 'Shop', match: ['shop'] },
   { href: '#/wiki', label: 'Wiki', match: ['wiki', 'monsters', 'maps', 'spawns'] },
   { href: '#/about', label: 'About', match: ['about'] },
@@ -42,6 +44,7 @@ export function App() {
   else if (top === 'shop') page = <ShopPage tab={route[1]} />;
   else if (top === 'about') page = <AboutPage />;
   else if (top === 'live') page = <LivePage />;
+  else if (top === 'bingo') page = <BingoPage code={route[1]} />;
   else page = <RoundPage />;
 
   return (
@@ -67,7 +70,7 @@ export function App() {
           {theme === 'dark' ? '☀' : '☾'}
         </button>
       </header>
-      <main class={`page ${top === 'live' ? 'page-live' : ''}`}>
+      <main class={`page ${top === 'live' || top === 'bingo' ? 'page-live' : ''}`}>
         {inWiki && (
           <nav class="tabs wiki-sub" aria-label="Wiki sections">
             {WIKI_SUB.map((s) => (

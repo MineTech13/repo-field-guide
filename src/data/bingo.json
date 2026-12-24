@@ -1,0 +1,1101 @@
+{
+ "monsterCombos": [
+  {
+   "id": "m-family-combo",
+   "name": "Family Combo",
+   "nick": "Fambo",
+   "maps": [
+    "MA"
+   ],
+   "items": [
+    "Headman",
+    "The Fuckin Nun",
+    "Tricycle",
+    "Little Shit"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-birthday-combo",
+   "name": "Birthday Combo",
+   "nick": "B-Dabo",
+   "maps": [],
+   "items": [
+    "Beamer",
+    "Balloon Boy"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-garden-combo",
+   "name": "Garden Combo",
+   "nick": "Garbo",
+   "maps": [
+    "W"
+   ],
+   "items": [
+    "Duck",
+    "Gnomes",
+    "Forg",
+    "Fly Trap",
+    "Machete Lady"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-attention-seekers-combo",
+   "name": "Attention Seekers Combo",
+   "nick": "Mawbo",
+   "maps": [
+    "MA",
+    "W"
+   ],
+   "items": [
+    "Duck",
+    "Doggo"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-rival-gangs-combo",
+   "name": "Rival Gangs Combo",
+   "nick": "RGBo",
+   "maps": [
+    "MU"
+   ],
+   "items": [
+    "Gnomes",
+    "Bangers"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-animal-combo",
+   "name": "Animal Combo",
+   "nick": "Anibo",
+   "maps": [],
+   "items": [
+    "Duck",
+    "Doggo",
+    "Forg",
+    "Hontz"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-avoid-your-eyes-combo",
+   "name": "Avoid Your Eyes Combo",
+   "nick": "Eyebo",
+   "maps": [],
+   "items": [
+    "The Eye",
+    "Slender Baby",
+    "Fly Trap",
+    "Phantom Cop",
+    "Squishy Boi",
+    "Death"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-ghost-buster-combo",
+   "name": "Ghost Buster Combo",
+   "nick": "Ghobo",
+   "maps": [
+    "MA"
+   ],
+   "items": [
+    "Tricycle",
+    "Slender Baby",
+    "Shadow Man",
+    "Phantom Cop",
+    "Headman"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-food-combo",
+   "name": "Food Combo",
+   "nick": "Foobo",
+   "maps": [
+    "A",
+    "D",
+    "W"
+   ],
+   "items": [
+    "Bread Fish",
+    "Donut Spider",
+    "Dough Boi"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-bounty-hunting-combo",
+   "name": "Bounty Hunting Combo",
+   "nick": "Hunbo",
+   "maps": [
+    "D"
+   ],
+   "items": [
+    "Doggo",
+    "Gunman",
+    "Hontz"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-extraterrestrial-combo",
+   "name": "Extraterrestrial Combo",
+   "nick": "Gambo",
+   "maps": [
+    "A",
+    "D",
+    "MU"
+   ],
+   "items": [
+    "Gambit",
+    "Butt Brain"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-legged-freaks-combo",
+   "name": "Legged Freaks Combo",
+   "nick": "Legbo",
+   "maps": [
+    "A"
+   ],
+   "items": [
+    "Donut Spider",
+    "Leggy"
+   ],
+   "modpack": true
+  },
+  {
+   "id": "m-gnomed-combo",
+   "name": "Gnomed Combo",
+   "nick": "Gnomed",
+   "maps": [
+    "MA",
+    "MU",
+    "W"
+   ],
+   "items": [],
+   "modpack": true,
+   "count": 10,
+   "note": "10 Gnomes replacing tier 3, plus Gnomes as tier 1"
+  },
+  {
+   "id": "m-baker-s-dozen-combo",
+   "name": "Baker's Dozen Combo",
+   "nick": "Baker's Dozen",
+   "maps": [
+    "All"
+   ],
+   "items": [],
+   "modpack": true,
+   "count": 13,
+   "note": "13 Donut Spiders"
+  },
+  {
+   "id": "m-global-combo",
+   "name": "Global Combo",
+   "nick": "Globo",
+   "maps": [
+    "All"
+   ],
+   "items": [],
+   "modpack": true,
+   "note": "Have one of all the global enemies"
+  },
+  {
+   "id": "m-once-human-combo",
+   "name": "Once Human Combo",
+   "nick": "Humbo",
+   "maps": [],
+   "items": [
+    "Tricycle",
+    "Balloon Boy",
+    "Slender Baby",
+    "Bangers",
+    "Phantom Cop",
+    "Little Shit",
+    "Night Crawler",
+    "Squishy Boi",
+    "Headman",
+    "Gunman",
+    "Loom"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-fleshy-combo",
+   "name": "Fleshy Combo",
+   "nick": "Flebo",
+   "maps": [],
+   "items": [
+    "The Eye",
+    "Bread Fish",
+    "Leggy",
+    "Fly Trap",
+    "Squishy Boi",
+    "Big Boi"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-annoying-combo",
+   "name": "Annoying Combo",
+   "nick": "Anybo",
+   "maps": [],
+   "items": [
+    "Tricycle",
+    "Balloon Boy",
+    "Leggy",
+    "Baby",
+    "Beamer",
+    "Hontz"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-nmf-combo",
+   "name": "NMF Combo",
+   "nick": "NMFbo",
+   "maps": [],
+   "items": [
+    "Leggy",
+    "Hontz",
+    "Headman",
+    "Tricycle",
+    "Baby",
+    "Beamer",
+    "Goblin"
+   ],
+   "modpack": false
+  },
+  {
+   "id": "m-favorite-combo",
+   "name": "Favorite Combo",
+   "nick": "Favbo",
+   "maps": [],
+   "items": [
+    "Doggo",
+    "Slender Baby",
+    "Bread Fish",
+    "Dough Boi",
+    "Bangers",
+    "Gambit",
+    "Shadow Boi",
+    "Gunman",
+    "The Fuckin Nun",
+    "Machete Lady",
+    "Big Boi"
+   ],
+   "modpack": false
+  }
+ ],
+ "valuableCombos": [
+  {
+   "id": "v-icy-combo",
+   "name": "Icy Combo",
+   "nick": "Comicy",
+   "items": [
+    "Creature Leg",
+    "Cryo Pod",
+    "Ice Block",
+    "Ice Saw",
+    "Icepick",
+    "Jackhammer",
+    "Snow Bike"
+   ]
+  },
+  {
+   "id": "v-explosive-combo",
+   "name": "Explosive Combo",
+   "nick": "Comboom",
+   "items": [
+    "Barrel",
+    "Fire Extinguisher",
+    "Flamethrower",
+    "Propane Tank"
+   ]
+  },
+  {
+   "id": "v-tech-combo",
+   "name": "Tech Combo",
+   "nick": "Comtek",
+   "items": [
+    "3D Printer",
+    "Calculator",
+    "Camera",
+    "Computer",
+    "Flashlight",
+    "HDD",
+    "Laptop",
+    "Phone",
+    "Scale",
+    "Science Station",
+    "Server Rack",
+    "Smart Watch",
+    "Usb stick",
+    "VHS"
+   ]
+  },
+  {
+   "id": "v-office-combo",
+   "name": "Office Combo",
+   "nick": "Comers",
+   "items": [
+    "Bonsai",
+    "Coffee Cup",
+    "Eraser",
+    "Fan",
+    "Guitar",
+    "Keycard",
+    "Pills",
+    "Stapler"
+   ]
+  },
+  {
+   "id": "v-sample-combo",
+   "name": "Sample Combo",
+   "nick": "Comple",
+   "items": [
+    "Big Sample",
+    "Centrifuge",
+    "Heavy Water",
+    "Sample",
+    "Sample Cooler",
+    "Sample Cooler Wide",
+    "Sample Six Pack",
+    "Uranium Petri Dish"
+   ]
+  },
+  {
+   "id": "v-golden-combo",
+   "name": "Golden Combo",
+   "nick": "Comgold",
+   "items": [
+    "Cowboy Boot Trophy",
+    "Gold Bar",
+    "Golden Coin",
+    "Golden Horse Shoe",
+    "Golden Lock",
+    "Golden Shovel",
+    "Golden Wheel",
+    "Rocking Chair"
+   ]
+  },
+  {
+   "id": "v-merch-combo",
+   "name": "Merch Combo",
+   "nick": "Comrch",
+   "items": [
+    "Backpack",
+    "Cowboy Action Figure",
+    "Fluffy Buddy",
+    "Horse On Wheels",
+    "Lighter",
+    "Lunch Box",
+    "Magnet",
+    "Mineral Case",
+    "Popcorn Merch",
+    "Post Card",
+    "Sippy Cup",
+    "Snake In A Can",
+    "Snow Globe",
+    "Suitcase"
+   ]
+  },
+  {
+   "id": "v-miner-combo",
+   "name": "Miner Combo",
+   "nick": "Cominer",
+   "items": [
+    "Energy Crystal Chunk",
+    "Fossil",
+    "Zero Gravity Crystal"
+   ]
+  },
+  {
+   "id": "v-musical-combo",
+   "name": "Musical Combo",
+   "nick": "Comcal",
+   "items": [
+    "Banjo",
+    "Harmonica",
+    "Mouth Harp",
+    "Pan Flute"
+   ]
+  },
+  {
+   "id": "v-props-combo",
+   "name": "Props Combo",
+   "nick": "Comops",
+   "items": [
+    "Bird Cage",
+    "Distillery",
+    "Explosive Tower",
+    "Golfcart",
+    "Rattlesnake",
+    "Shooting Cowboy"
+   ]
+  },
+  {
+   "id": "v-rich-display-combo",
+   "name": "Rich Display Combo",
+   "nick": "Comich",
+   "items": [
+    "Bottle",
+    "Diamond Display",
+    "Emerald Bracelet",
+    "Goblet",
+    "Golden Statue",
+    "Grandfather Clock",
+    "Harp",
+    "Kettle",
+    "Money",
+    "Painting",
+    "Piano",
+    "Ship In A Bottle",
+    "Trophy",
+    "Uranium Mug",
+    "Uranium Plate",
+    "Vase",
+    "Vase Big",
+    "Vase Small"
+   ]
+  },
+  {
+   "id": "v-attic-combo",
+   "name": "Attic Combo",
+   "nick": "Comold",
+   "items": [
+    "Animal Crate",
+    "Clown",
+    "Coffin",
+    "Dinosaur",
+    "Doll",
+    "Frog",
+    "Globe",
+    "Gramophone",
+    "Instrument",
+    "Magnifying Glass",
+    "Map",
+    "Music Box",
+    "Ocarina",
+    "Old Camera",
+    "Pocket Watch",
+    "Radio",
+    "Scream Doll",
+    "Telescope",
+    "Television",
+    "Monkey",
+    "Vase Chunky"
+   ]
+  },
+  {
+   "id": "v-kitchen-combo",
+   "name": "Kitchen Combo",
+   "nick": "Comkit",
+   "items": [
+    "Banana Bow",
+    "Blender",
+    "Cocktail",
+    "Egg",
+    "Gem Burger",
+    "Goldfish",
+    "Goldtooth",
+    "Gumball",
+    "Milk",
+    "Toast",
+    "Tooth",
+    "Tray",
+    "Uranium Mug Deluxe"
+   ]
+  },
+  {
+   "id": "v-toy-combo",
+   "name": "Toy Combo",
+   "nick": "Comtoy",
+   "items": [
+    "Baby Head",
+    "Boombox",
+    "Car",
+    "Cube Ball",
+    "Duck Man",
+    "Monkeybox",
+    "Plane",
+    "Rubendoll",
+    "Tall Guy",
+    "Teeth Bot"
+   ]
+  },
+  {
+   "id": "v-obscure-art-combo",
+   "name": "Obscure Art Combo",
+   "nick": "Comart",
+   "items": [
+    "Cool Brain",
+    "Cubic Tower",
+    "Fish",
+    "Flesh Blob",
+    "Golden Swirl",
+    "Handface",
+    "Horse",
+    "Ladybug",
+    "Pacifier",
+    "Pimpleguy",
+    "Silverfish",
+    "Traffic Light",
+    "Vinyl",
+    "Wire Figure",
+    "Worm"
+   ]
+  },
+  {
+   "id": "v-potion-combo",
+   "name": "Potion Combo",
+   "nick": "Comtion",
+   "items": [
+    "Alchemy Station",
+    "Glowing Jar",
+    "Levitation Potion",
+    "Love Potion",
+    "Master Potion",
+    "Small Potion",
+    "Spider Potion"
+   ]
+  },
+  {
+   "id": "v-gem-combo",
+   "name": "Gem Combo",
+   "nick": "Comgem",
+   "items": [
+    "Crystal",
+    "Diamond",
+    "Gem Box",
+    "Pendant",
+    "Power Crystal",
+    "Small Gem"
+   ]
+  },
+  {
+   "id": "v-fairytail-combo",
+   "name": "Fairytail Combo",
+   "nick": "Comail",
+   "items": [
+    "Chomp Book",
+    "Crown",
+    "Cube Of Knowledge",
+    "Dragon Skull",
+    "Dumgolfs Staff",
+    "Forever Candle",
+    "Goblin Arm",
+    "Goblin Head",
+    "Griffin Statue",
+    "Star Wand",
+    "Sword",
+    "Time Glass",
+    "Troll Finger",
+    "Unicorn Horn"
+   ]
+  },
+  {
+   "id": "v-witchcraft-combo",
+   "name": "Witchcraft Combo",
+   "nick": "Comaft",
+   "items": [
+    "Bird Skull",
+    "Broom",
+    "Bug",
+    "Cauldron Box",
+    "Crystal Ball",
+    "Eye Ball",
+    "Eye Of Orpigox",
+    "Fortune Card",
+    "Poison Chalice",
+    "Red Mushroom",
+    "Tentacle"
+   ]
+  }
+ ],
+ "moddedCombos": [
+  {
+   "id": "x-cucumber",
+   "name": "Horni Toys",
+   "nick": "Cucumber",
+   "items": [
+    "Buttplug",
+    "Double Ended Dildo",
+    "Anal Beads"
+   ],
+   "multiLevel": false
+  },
+  {
+   "id": "x-femboy",
+   "name": "Femboy Magazines",
+   "nick": "Femboy",
+   "items": [],
+   "multiLevel": false,
+   "note": "All variations of the Femboys & Firearms magazines"
+  },
+  {
+   "id": "x-lemons",
+   "name": "Lemons Trio",
+   "nick": "Lemons",
+   "items": [
+    "Angry Lemon",
+    "Lemon",
+    "Sad Lemon"
+   ],
+   "multiLevel": true
+  },
+  {
+   "id": "x-lilguys",
+   "name": "Lil Guys",
+   "nick": "LilGuys",
+   "items": [
+    "Him",
+    "Werm",
+    "Porb",
+    "Forg",
+    "Ixen",
+    "M'ud",
+    "Pim"
+   ],
+   "multiLevel": true
+  },
+  {
+   "id": "x-floofs",
+   "name": "Medium Floofs",
+   "nick": "Floofs",
+   "items": [
+    "Fumoscara",
+    "Mulo",
+    "Ichi Plush"
+   ],
+   "multiLevel": true
+  },
+  {
+   "id": "x-bigbois",
+   "name": "Big Bois",
+   "nick": "BigBois",
+   "items": [
+    "Meowscara",
+    "8th Wonder",
+    "Mip"
+   ],
+   "multiLevel": true
+  },
+  {
+   "id": "x-actfigz",
+   "name": "Action Figures",
+   "nick": "Actfigz",
+   "items": [
+    "Ixen",
+    "M'ud"
+   ],
+   "multiLevel": false
+  },
+  {
+   "id": "x-weical",
+   "name": "Weird / Mystical Items",
+   "nick": "Weical",
+   "items": [
+    "Him",
+    "Spider-Bag",
+    "Angry Lemon",
+    "Forg",
+    "Ichi Plush",
+    "Ludwig's Sword",
+    "Pim",
+    "Psycho"
+   ],
+   "multiLevel": true
+  },
+  {
+   "id": "x-wall",
+   "name": "WALL: all modded valuables",
+   "nick": "WALL",
+   "items": [
+    "Buttplug",
+    "Double Ended Dildo",
+    "Anal Beads",
+    "Angry Lemon",
+    "Lemon",
+    "Sad Lemon",
+    "Him",
+    "Werm",
+    "Porb",
+    "Forg",
+    "Ixen",
+    "M'ud",
+    "Pim",
+    "Fumoscara",
+    "Mulo",
+    "Ichi Plush",
+    "Meowscara",
+    "8th Wonder",
+    "Mip",
+    "Spider-Bag",
+    "Ludwig's Sword",
+    "Psycho"
+   ],
+   "multiLevel": true,
+   "note": "Every modded valuable, the Femboys magazines included"
+  }
+ ],
+ "wheel": [
+  {
+   "id": "w-hunter",
+   "name": "Specific Monster",
+   "nick": "Hunter",
+   "pool": [
+    "Gambit",
+    "Headman",
+    "The Fuckin Nun",
+    "Dough Boi",
+    "Balloon Boy",
+    "Butt Brain",
+    "Tricycle",
+    "Forg",
+    "Duck",
+    "Hontz",
+    "Donut Spider",
+    "Fly Trap",
+    "Shadow Boi",
+    "Bread Fish",
+    "Goblin",
+    "Squishy Boi",
+    "The Eye",
+    "Gunman"
+   ],
+   "hint": "monster"
+  },
+  {
+   "id": "w-lootbug",
+   "name": "Specific Valuable",
+   "nick": "Lootbug",
+   "pool": [
+    "Museum Egg",
+    "Spider Potion",
+    "Museum Tray",
+    "SkeleIce",
+    "Squidward's Tentacle",
+    "Manor Small Doll",
+    "Goldfish",
+    "Mineral Case",
+    "Jackhammer",
+    "Golden Wheel",
+    "Manor Painting",
+    "Manor Scary Doll",
+    "Arctic Phone",
+    "Propane Tank",
+    "Blender",
+    "Fluffy Buddy",
+    "Small Potion",
+    "Cool Brain"
+   ],
+   "hint": "valuable"
+  },
+  {
+   "id": "w-comma-coob",
+   "name": "Specific Cosmeticube",
+   "nick": "Comma Coob",
+   "pool": [
+    "Blue",
+    "Yellow",
+    "Pink",
+    "Green"
+   ]
+  },
+  {
+   "id": "w-shoppin",
+   "name": "Specific Shop Item",
+   "nick": "Shoppin",
+   "pool": [
+    "Small Medi",
+    "Grenade",
+    "Small Cart",
+    "Large Medi",
+    "Recharge Drone",
+    "Inflatable Hammer",
+    "Roll Staff",
+    "Gun",
+    "Stamina Upgrade",
+    "Big Cart",
+    "Roll Drone",
+    "Zero Gravity Orb",
+    "LeafBlower"
+   ]
+  },
+  {
+   "id": "w-maps",
+   "name": "Specific Map",
+   "nick": "Maps",
+   "pool": [
+    "Arctic",
+    "Desert",
+    "Manor",
+    "Wizard",
+    "Museum"
+   ],
+   "hint": "map"
+  },
+  {
+   "id": "w-teir-3",
+   "name": "Specific Tier 3 Replacement",
+   "nick": "Teir 3",
+   "pool": [
+    "Night Crawler",
+    "Leggy",
+    "Little Shit",
+    "Balloon Boy",
+    "Bangers",
+    "Gnomes",
+    "Goblin",
+    "Dough Boi",
+    "Tricycle",
+    "Doggo",
+    "Donut Spider",
+    "Fly Trap",
+    "Slender Baby"
+   ],
+   "hint": "monster"
+  },
+  {
+   "id": "w-roomba",
+   "name": "Specific Room",
+   "nick": "Roomba",
+   "pool": [
+    "Arctic Passage 2.1",
+    "Manor Extract 5.3.2",
+    "Desert Big Entrance",
+    "Wizard Big Tree Room",
+    "Wizard Starting 1.3",
+    "Desert Passage VCave",
+    "Museum Starting 1.5",
+    "Desert Big Underground",
+    "Arctic Extract 5.1.2",
+    "Museum Passage 2.2.3",
+    "Museum Big Statue Room",
+    "Arctic Big Mama Room"
+   ]
+  },
+  {
+   "id": "w-store",
+   "name": "Specific Shop",
+   "nick": "Store",
+   "pool": [
+    "Forest",
+    "Dead Forest",
+    "Wasteland",
+    "Suburb",
+    "Harbor"
+   ]
+  },
+  {
+   "id": "w-stuntman",
+   "name": "Specific Way To Die",
+   "nick": "Stuntman",
+   "pool": [
+    "Shotgun",
+    "Little Shit",
+    "Fall Damage",
+    "Da Forg",
+    "The Fly Trap",
+    "Void",
+    "Loot",
+    "Sword",
+    "Sledge",
+    "Others",
+    "Cart Laser",
+    "Shopkeeper",
+    "Balloon Boy",
+    "Shadow Boi",
+    "Regular Mine",
+    "Bread Fish",
+    "Gnomes",
+    "Russian Roulette"
+   ]
+  },
+  {
+   "id": "w-hitman",
+   "name": "Specific Way To Kill",
+   "nick": "Hitman",
+   "pool": [
+    "Night Crawler",
+    "Leggy",
+    "Hontz",
+    "Beamer",
+    "Gambit",
+    "Slender Baby",
+    "Phantom Cop",
+    "Little Shit",
+    "Shadow Boi",
+    "Goblin",
+    "Bangers",
+    "Semi-Bot",
+    "Headman",
+    "Balloon Boy"
+   ]
+  },
+  {
+   "id": "w-base-hunter",
+   "name": "Specific Secret Base",
+   "nick": "Base Hunter",
+   "pool": [
+    "Poster",
+    "Manager",
+    "Jails",
+    "Frigid",
+    "Garage",
+    "Vending",
+    "Bathroom",
+    "Fire",
+    "Wall"
+   ]
+  }
+ ],
+ "random": [
+  {
+   "id": "r-destroy-doors",
+   "name": "Destroy Doors",
+   "nick": "#Doors",
+   "range": [
+    50,
+    100
+   ],
+   "unit": "doors"
+  },
+  {
+   "id": "r-live-shopkeeper-blast",
+   "name": "Live Shopkeeper Blast",
+   "nick": "Live Shop Blast"
+  },
+  {
+   "id": "r-enter-all-secret-shop-rooms",
+   "name": "Enter All Secret Shop Rooms",
+   "nick": "Secret Bases"
+  },
+  {
+   "id": "r-full-clear-a-level",
+   "name": "Full Clear A Level",
+   "nick": "Full Clear"
+  },
+  {
+   "id": "r-full-clear-a-level-without-damaging-anything",
+   "name": "Full Clear A Level Without Damaging Anything",
+   "nick": "FullClear NoDamage"
+  },
+  {
+   "id": "r-get-to-round",
+   "name": "Get To Round",
+   "nick": "Round#",
+   "range": [
+    1,
+    100
+   ],
+   "unit": "round",
+   "auto": "round"
+  },
+  {
+   "id": "r-complete-a-round-without-the-cart",
+   "name": "Complete A Round Without The Cart",
+   "nick": "No Cart"
+  },
+  {
+   "id": "r-complete-a-round-without-sprinting",
+   "name": "Complete A Round Without Sprinting",
+   "nick": "No Sprint"
+  },
+  {
+   "id": "r-complete-a-round-without-jumping",
+   "name": "Complete A Round Without Jumping",
+   "nick": "No Space"
+  },
+  {
+   "id": "r-complete-a-round-without-using-your-grabber",
+   "name": "Complete A Round Without Using Your Grabber",
+   "nick": "No Grab"
+  },
+  {
+   "id": "r-break-the-shop-radio",
+   "name": "Break The Shop Radio",
+   "nick": "#Radios",
+   "range": [
+    1,
+    50
+   ],
+   "unit": "radios"
+  },
+  {
+   "id": "r-gambit-gambling",
+   "name": "Gambit Gambling",
+   "nick": "Hit {Goal}",
+   "pool": [
+    "White",
+    "Black",
+    "Yellow",
+    "Red",
+    "Green"
+   ]
+  },
+  {
+   "id": "r-toilet-time",
+   "name": "Toilet Time",
+   "nick": "#Toilet Times",
+   "range": [
+    75,
+    100
+   ],
+   "unit": "toilet times"
+  },
+  {
+   "id": "r-destroy-lids",
+   "name": "Destroy Lids",
+   "nick": "#Lids",
+   "range": [
+    25,
+    100
+   ],
+   "unit": "lids"
+  },
+  {
+   "id": "r-watch-a-moose-fight",
+   "name": "Watch A Moose Fight",
+   "nick": "Moose Fight"
+  },
+  {
+   "id": "r-fill-the-big-zoomy-cart-to-100",
+   "name": "Fill The Big Zoomy Cart To 100%",
+   "nick": "100% Cart"
+  },
+  {
+   "id": "r-live-the-void-deathpits",
+   "name": "Live The Void (Deathpits)",
+   "nick": "Holy Moly"
+  },
+  {
+   "id": "r-baby-yeets-and-breaks-your-money-bag",
+   "name": "Baby Yeets And Breaks Your Money Bag",
+   "nick": "bbno$"
+  },
+  {
+   "id": "r-all-maps-one-after-another",
+   "name": "All Maps One After Another",
+   "nick": "Hotvan Tourist Time",
+   "items": [
+    "Arctic",
+    "Manor",
+    "Museum",
+    "Desert",
+    "Wizard"
+   ],
+   "ordered": true,
+   "note": "In this order"
+  }
+ ]
+}

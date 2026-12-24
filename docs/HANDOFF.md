@@ -22,6 +22,13 @@ Notes for continuing work (by a person or a new Claude Code session) inside the 
   - Debug recorder: one file per level, with a level dump rewritten once the rooms exist.
 - **Recordings** from real runs: `/r2modman/profiles/Merged/BepInEx/config/RepoFieldGuide/recordings/` (pruned to the newest 20). Copies of the useful ones (Museum, Swiftbroom, Manor, Sunstone level dumps and layouts, one shop visit) are in `.recordings/` (git-ignored: they contain player names).
 
+## Bingo (branch `bingo`, preview https://bingo.repo-field-guide.pages.dev/#/bingo)
+Private-group feature; not meant for `main` unless the owner asks. Goals from the owner's doc in `src/data/bingo.json`, logic in `src/bingo/`, UI in `src/components/bingo/`.
+- Modes: co-op, race, lockout, separate cards, same card without sync. Up to 6 players.
+- Sync: retained MQTT messages on the public `broker.hivemq.com` (`broker.emqx.io` silently drops retained messages). Only names and ticks are sent.
+- Auto-tick from the companion: monsters seen (via "Who's who" nickname mapping), valuables in the extraction (or found), round, map order, deaths (optional penalty).
+- Open: several monster nicknames are still unmapped (see `DEFAULT_WHO`/`GUESS_WHO` in `src/bingo/auto.ts`).
+
 ## Open
 - **Test in game:**
   - Mod 0.3.2.

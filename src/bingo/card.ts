@@ -1,0 +1,268 @@
+/**
+ * Bingo card setup and generation. The whole setup travels in the share link, and cards are
+ * generated from it with a seeded random generator, so everyone who opens the link sees the
+ * same card without any server.
+ */
+import data from '../data/bingo.json';
+
+export type Mode = 'coop' | 'race' | 'lockout' | 'separate' | 'solo';
+export type Category = 'monster' | 'valuable' | 'modded' | 'wheel' | 'random';
+export type Difficulty = 'chill' | 'normal' | 'chaos';
+export type Penalty = 'off' | 'random' | 'choose';
+export type Win = 1 | 2 | 3 | 'all';
+
+export interface Config {
+  v: 1;
+  /** Seed for the card; also the name of the sync room. */
+  id: string;
+  mode: Mode;
+  size: 3 | 4 | 5;
+  cats: Category[];
+  /** Only monster combos the doc marks as possible in the modpack. */
+  pack: boolean;
+  /** Free square in the middle (odd sizes). */
+  free: boolean;
+  diff: Difficulty;
+  win: Win;
+  pen: Penalty;
+  rerolls: number;
+  /** Wheel squares stay hidden until spun. */
+  spin: boolean;
+  /** Unfinished one-level combos reset when a new level starts. */
+  oneLevel: boolean;
+  /** When auto-tick counts a valuable: once it's in the extraction, or as soon as you find it. */
+  collect: 'haul' | 'found';
+}
+
+export interface Goal {
+  id: string;
+  cat: Category | 'free';
+  title: string;
+  nick: string;
+  items?: string[];
+  itemKind?: 'monster' | 'valuable' | 'map';
+  /** Items must be done in the listed order, one level after another. */
+  ordered?: boolean;
+  target?: number;
+  unit?: string;
+  auto?: 'round';
+  /** Rolled wheel / gambit result. */
+  pick?: string;
+  pickKind?: 'monster' | 'valuable' | 'map';
+  maps?: string[];
+  note?: string;
+  /** Ticks are only worth something if they happen in the same level. */
+  singleLevel: boolean;
+}
+
+export const MODE_LABEL: Record<Mode, string> = {
+  coop: 'Co-op',
+  race: 'Race',
+  lockout: 'Lockout',
+  separate: 'Separate cards',
+  solo: 'Same card, no sync',
+};
+
+export const MODE_HELP: Record<Mode, string> = {
+  coop: 'One card. Everyone’s ticks fill it together, live.',
+  race: 'Same card, everyone ticks their own. First to the win target.',
+  lockout: 'Same card. A square belongs to whoever completes it first; most squares wins.',
+  separate: 'Everyone gets a different card and can watch the others.',
+  solo: 'Same card from the link, each device on its own. Nothing is sent anywhere.',
+};
+
+export const CAT_LABEL: Record<Category, string> = {
+  monster: 'Monster combos',
+  valuable: 'Valuable combos',
+  modded: 'Modded valuables',
+  wheel: 'Spin the wheel',
+  random: 'Random things',
+};
+
+export const CATEGORIES = Object.keys(CAT_LABEL) as Category[];
+
+export const MAX_PLAYERS = 6;
+
+export const defaultConfig = (id: string): Config => ({
+  v: 1,
+  id,
+  mode: 'coop',
+  size: 5,
+  cats: [...CATEGORIES],
+  pack: true,
+  free: false,
+  diff: 'normal',
+  win: 1,
+  pen: 'off',
+  rerolls: 2,
+  spin: true,
+  oneLevel: true,
+  collect: 'haul',
+});
+
+// ---- seeded randomness ----
+
+export function seeded(text: string): () => number {
+  let h = 1779033703 ^ text.length;
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const pickOne = <T>(list: T[], rnd: () => number): T => list[Math.floor(rnd() * list.length)];
+
+function rollTarget([lo, hi]: number[], diff: Difficulty, rnd: () => number): number {
+  const third = (hi - lo) / 3;
+  const [a, b] = diff === 'chill' ? [lo, lo + third] : diff === 'chaos' ? [hi - third, hi] : [lo, hi];
+  return Math.round(a + rnd() * (b - a));
+}
+
+// ---- goals ----
+
+interface RawGoal {
+  id: string;
+  name: string;
+  nick: string;
+  items?: string[];
+  count?: number;
+  maps?: string[];
+  modpack?: boolean;
+  multiLevel?: boolean;
+  note?: string;
+  pool?: string[];
+  hint?: string;
+  range?: number[];
+  unit?: string;
+  auto?: string;
+  ordered?: boolean;
+}
+
+interface Source {
+  cat: Category;
+  raw: RawGoal;
+}
+
+export function goalPool(cfg: Config): Source[] {
+  const d = data as unknown as { monsterCombos: RawGoal[]; valuableCombos: RawGoal[]; moddedCombos: RawGoal[]; wheel: RawGoal[]; random: RawGoal[] };
+  const lists: Record<Category, RawGoal[]> = {
+    monster: cfg.pack ? d.monsterCombos.filter((g) => g.modpack) : d.monsterCombos,
+    valuable: d.valuableCombos,
+    modded: d.moddedCombos,
+    wheel: d.wheel,
+    random: d.random,
+  };
+  return CATEGORIES.filter((c) => cfg.cats.includes(c)).flatMap((cat) => lists[cat].map((raw) => ({ cat, raw })));
+}
+
+/** Squares the card needs from the pool. */
+export const neededGoals = (cfg: Config) => cfg.size * cfg.size - (cfg.free && cfg.size % 2 === 1 ? 1 : 0);
+
+function build(cfg: Config, { cat, raw }: Source, seed: string): Goal {
+  const rnd = seeded(`${seed}:${raw.id}`);
+  const g: Goal = { id: raw.id, cat, title: raw.name, nick: raw.nick, singleLevel: false };
+  if (raw.maps?.length) g.maps = raw.maps;
+  if (raw.note) g.note = raw.note;
+  if (cat === 'monster' || cat === 'valuable' || cat === 'modded') {
+    if (raw.items?.length) {
+      g.items = raw.items;
+      g.itemKind = cat === 'monster' ? 'monster' : 'valuable';
+    }
+    if (raw.count) g.target = raw.count;
+    g.singleLevel = cfg.oneLevel && (cat !== 'modded' || !raw.multiLevel);
+  } else if (cat === 'wheel') {
+    g.pick = pickOne(raw.pool!, rnd);
+    if (raw.hint) g.pickKind = raw.hint as Goal['pickKind'];
+  } else {
+    if (raw.range) {
+      g.target = rollTarget(raw.range, cfg.diff, rnd);
+      g.unit = raw.unit;
+    }
+    if (raw.pool) g.pick = pickOne(raw.pool, rnd);
+    if (raw.items) {
+      g.items = raw.items;
+      g.itemKind = 'map';
+      g.ordered = raw.ordered;
+    }
+    if (raw.auto === 'round') g.auto = 'round';
+  }
+  return g;
+}
+
+export const FREE: Goal = { id: 'free', cat: 'free', title: 'FREE', nick: '', singleLevel: false };
+
+/**
+ * The card for a setup. `owner` only matters for separate cards (each player gets their own);
+ * `rerolls` maps a square index to how often it was re-rolled.
+ */
+export function generateCard(cfg: Config, owner = '', rerolls: Record<number, number> = {}): Goal[] {
+  const seed = cfg.mode === 'separate' ? `${cfg.id}:${owner}` : cfg.id;
+  const rnd = seeded(seed);
+  const pool = goalPool(cfg);
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const goals = shuffled.slice(0, neededGoals(cfg)).map((s) => build(cfg, s, seed));
+  if (cfg.free && cfg.size % 2 === 1) goals.splice((cfg.size * cfg.size - 1) / 2, 0, FREE);
+
+  const used = new Set(goals.map((g) => g.id));
+  for (const index of Object.keys(rerolls).map(Number).sort((a, b) => a - b)) {
+    if (!goals[index] || goals[index].id === 'free') continue;
+    for (let n = 1; n <= rerolls[index]; n++) {
+      const left = pool.filter((s) => !used.has(s.raw.id));
+      if (!left.length) break;
+      const next = pickOne(left, seeded(`${seed}:r:${index}:${n}`));
+      goals[index] = build(cfg, next, seed);
+      used.add(next.raw.id);
+    }
+  }
+  return goals;
+}
+
+// ---- share link ----
+
+export function encodeConfig(cfg: Config): string {
+  return btoa(JSON.stringify(cfg)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeConfig(code: string): Config | null {
+  try {
+    const raw = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))) as Partial<Config>;
+    if (raw.v !== 1 || typeof raw.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(raw.id)) return null;
+    const d = defaultConfig(raw.id);
+    const one = <T>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
+    const cats = Array.isArray(raw.cats) ? CATEGORIES.filter((c) => raw.cats!.includes(c)) : d.cats;
+    return {
+      v: 1,
+      id: raw.id,
+      mode: one(raw.mode, ['coop', 'race', 'lockout', 'separate', 'solo'] as const, d.mode),
+      size: one(raw.size, [3, 4, 5] as const, d.size),
+      cats: cats.length ? cats : d.cats,
+      pack: raw.pack !== false,
+      free: raw.free === true,
+      diff: one(raw.diff, ['chill', 'normal', 'chaos'] as const, d.diff),
+      win: one(raw.win, [1, 2, 3, 'all'] as const, d.win),
+      pen: one(raw.pen, ['off', 'random', 'choose'] as const, d.pen),
+      rerolls: Math.min(9, Math.max(0, Math.floor(Number(raw.rerolls) || 0))),
+      spin: raw.spin !== false,
+      oneLevel: raw.oneLevel !== false,
+      collect: one(raw.collect, ['haul', 'found'] as const, d.collect),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function randomId(length = 12): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return [...bytes].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+}

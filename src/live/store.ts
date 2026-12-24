@@ -73,8 +73,8 @@ function receive(json: unknown) {
   set({ status: 'live', data: json, source: 'live', receivedAt: Date.now() });
   const route = routeForPhaseChange(lastPhase, json.phase);
   lastPhase = json.phase ?? lastPhase;
-  // The Live page follows the game by itself, so stay there.
-  const onLivePage = typeof location !== 'undefined' && location.hash.startsWith('#/live');
+  // The Live page follows the game by itself, and a bingo card shouldn't be pulled away: stay there.
+  const onLivePage = typeof location !== 'undefined' && /^#\/(live|bingo)/.test(location.hash);
   if (route && snap.followGame && !onLivePage && location.hash.split('?')[0] !== route) location.hash = route;
 }
 
