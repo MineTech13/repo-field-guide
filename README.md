@@ -2,6 +2,7 @@
 
 An unofficial, interactive helper for **R.E.P.O.** Keep it open on a second screen or your phone while you play.
 
+- **Live page** (optional companion mod): a second-screen view with a map of what you've explored, routes to things you've discovered, monsters you've met and an extraction plan.
 - **Round helper**: pick the map and level, tap the monsters you've seen or heard, and get live advice: a threat meter, the rules that matter right now, dangerous combos (like Huntsman + Banger), map hazards for your level, and a spawn check showing which tiers are still unaccounted for.
 - **Round memory (optional)**: log team status, quota progress and gear. The advice adapts, for example "quota met, extract now" or "you have a tranq gun, so you can fight this".
 - **Shop advisor**: enter your surplus, team size and what's on the shelf to get a ranked shopping list that fits your budget, with the reasoning for each pick.
@@ -11,6 +12,18 @@ An unofficial, interactive helper for **R.E.P.O.** Keep it open on a second scre
 - **Wiki**: searchable entries for all 30 monsters (incl. the v0.3.0 Monster Update and the v0.5.0 Pony), 5 maps, ~50 items and upgrades, and the spawn and respawn tables.
 
 Built with Vite, TypeScript and Preact. No backend: everything runs in the browser, and your round is saved in `localStorage`.
+
+## Companion mod (optional)
+
+A small, read-only, client-side BepInEx mod that fills the guide in for you. The website works fully without it.
+
+1. Download `RepoFieldGuide_Companion-….zip` from the [latest release](https://github.com/MineTech13/repo-field-guide/releases/latest).
+2. In r2modman, pick your profile → Settings → **Import local mod** → choose the zip.
+3. Open the [Live page](https://repo-field-guide.pages.dev/#/live) on a second screen and turn on **Connect to game**.
+
+It only shows what you've discovered in game. Details: [mod/thunderstore/README.md](mod/thunderstore/README.md).
+
+**Building it:** `bash mod/pack.sh` (the dev container has everything). With the game's `Managed` folder available (`REPO_GAME_MANAGED`) it builds against your game; without it, against reference assemblies from NuGet. To release, push a `v<mod version>` tag.
 
 ## Development
 

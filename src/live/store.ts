@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { decodeShareCode } from './decode';
+import { DEMO_LOOP, demoState } from './demo';
 import { isGameState, type GameStateV1 } from './schema';
 
 /**
@@ -16,7 +17,11 @@ export interface LiveSnapshot {
   status: LiveStatus;
   data: GameStateV1 | null;
   /** Where the current data came from. */
-  source: 'live' | 'code' | null;
+  source: 'live' | 'code' | 'demo' | null;
+  /** "Try the demo": made-up data, no game needed. Never saved, never touches your round. */
+  demo: boolean;
+  /** What's playing: "demo" or a recording's file name. */
+  demoLabel?: string;
   receivedAt: number | null;
 }
 
@@ -34,7 +39,8 @@ function loadPrefs(): { enabled: boolean; port: number; followGame: boolean } {
   }
 }
 
-let snap: LiveSnapshot = { ...loadPrefs(), status: 'off', data: null, source: null, receivedAt: null };
+let snap: LiveSnapshot = { ...loadPrefs(), status: 'off', data: null, source: null, receivedAt: null, demo: false };
+let demoTimer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<(s: LiveSnapshot) => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
@@ -67,7 +73,9 @@ function receive(json: unknown) {
   set({ status: 'live', data: json, source: 'live', receivedAt: Date.now() });
   const route = routeForPhaseChange(lastPhase, json.phase);
   lastPhase = json.phase ?? lastPhase;
-  if (route && snap.followGame && typeof location !== 'undefined' && location.hash.split('?')[0] !== route) location.hash = route;
+  // The Live page follows the game by itself, so stay there.
+  const onLivePage = typeof location !== 'undefined' && location.hash.startsWith('#/live');
+  if (route && snap.followGame && !onLivePage && location.hash.split('?')[0] !== route) location.hash = route;
 }
 
 let stream: EventSource | null = null;
@@ -166,7 +174,55 @@ export const live = {
   clear() {
     set({ data: null, source: null, receivedAt: null });
   },
+  /** Play a made-up level (src/live/demo.ts) so you can see the Live page without the game. */
+  startDemo() {
+    play(demoState, 'demo');
+  },
+  /** Play back a recording from the mod's debug mode (.jsonl: one {"t": seconds, "s": state} per line). */
+  playRecording(text: string, name: string): number {
+    const frames = parseRecording(text);
+    if (!frames.length) throw new Error('No game data found in this file.');
+    const end = frames[frames.length - 1].t + 2;
+    play((sec) => {
+      const t = sec % end;
+      let f = frames[0];
+      for (const fr of frames) if (fr.t <= t) f = fr;
+      return f.s;
+    }, name);
+    return frames.length;
+  },
+  stopDemo() {
+    if (demoTimer) clearInterval(demoTimer);
+    demoTimer = null;
+    set({ demo: false, data: null, source: null, receivedAt: null, status: snap.enabled ? 'connecting' : 'off' });
+    if (snap.enabled) live.setEnabled(true);
+  },
 };
+export { DEMO_LOOP };
+
+function play(frameAt: (sec: number) => GameStateV1, label: string) {
+  disconnect();
+  if (demoTimer) clearInterval(demoTimer);
+  const start = Date.now();
+  const tick = () => set({ demo: true, demoLabel: label, status: 'live', data: frameAt((Date.now() - start) / 1000), source: 'demo', receivedAt: Date.now() });
+  tick();
+  demoTimer = setInterval(tick, 1000);
+}
+
+/** Recording lines → frames sorted by time. Bad lines are skipped. */
+export function parseRecording(text: string): { t: number; s: GameStateV1 }[] {
+  const frames: { t: number; s: GameStateV1 }[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line);
+      if (typeof o?.t === 'number' && isGameState(o.s)) frames.push({ t: o.t, s: o.s });
+    } catch {
+      /* skip */
+    }
+  }
+  return frames.sort((a, b) => a.t - b.t);
+}
 
 // Resume polling on load only if the user turned it on earlier.
 if (typeof window !== 'undefined' && snap.enabled) live.setEnabled(true);

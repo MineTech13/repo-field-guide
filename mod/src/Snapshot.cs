@@ -52,6 +52,12 @@ namespace RepoFieldGuide.Companion
             try { state["surplusK"] = SemiFunc.StatGetRunCurrency(); } catch { /* not in a run */ }
 
             if (plugin.TrackMonsters.Value) state["seen"] = Seen(tracker, plugin.ShowRespawnTimers.Value);
+            if (plugin.TeamStatus.Value && SemiFunc.RunIsLevel())
+            {
+                state["me"] = MapData.Me();
+                state["team"] = MapData.Team();
+            }
+            if (plugin.ShareMap.Value && SemiFunc.RunIsLevel()) state["layout"] = MapData.Map(tracker);
             if (plugin.ShopReader.Value && SemiFunc.RunIsShop())
             {
                 state["shelf"] = Shelf();
@@ -109,6 +115,7 @@ namespace RepoFieldGuide.Companion
                     ["spottedYou"] = e.SpottedYou,
                     ["killed"] = e.Killed,
                 };
+                if (e.Pinged) item["pinged"] = true;
                 if (respawn && e.Parent != null && !e.Parent.Spawned)
                     item["respawnInSec"] = Math.Round(Mathf.Max(0f, e.Parent.DespawnedTimer), 0);
                 list.Add(item);
@@ -130,11 +137,13 @@ namespace RepoFieldGuide.Companion
                     ["priceK"] = ia.value,
                 };
                 // Shopkeeper haggling: was this copy shown to him, and did he give a discount?
-                var reaction = ia.GetComponent<ShopKeeperItemReaction>();
+                var reactionType = HarmonyLib.AccessTools.TypeByName("ShopKeeperItemReaction");
+                var reaction = reactionType != null ? ia.GetComponent(reactionType) : null;
                 if (reaction != null)
                 {
-                    if (reaction.StateGet() != ShopKeeperItemReaction.State.Idle) entry["haggle"] = reaction.StateGet().ToString();
-                    if (reaction.TimesShownGet() > 0) entry["shown"] = reaction.TimesShownGet();
+                    var state = GameCompat.Call(reaction, "StateGet")?.ToString();
+                    if (state != null && state != "Idle") entry["haggle"] = state;
+                    if (GameCompat.Call(reaction, "TimesShownGet") is int shown && shown > 0) entry["shown"] = shown;
                 }
                 list.Add(entry);
             }
@@ -150,8 +159,8 @@ namespace RepoFieldGuide.Companion
             var shop = ShopManager.instance;
             if (shop == null) return;
             var list = new List<object>();
-            var names = shop.shoppingListItemNames;
-            var values = shop.shoppingListItemValues;
+            var names = GameCompat.Member(shop, "shoppingListItemNames") as IList<string>;
+            var values = GameCompat.Member(shop, "shoppingListItemValues") as IList<int>;
             if (names != null && values != null)
             {
                 for (int i = 0; i < Math.Min(names.Count, values.Count); i++)
@@ -162,9 +171,9 @@ namespace RepoFieldGuide.Companion
 
             // The shopkeeper allows 3 haggling attempts per shop visit.
             var keeper = ShopKeeper.instance;
-            if (keeper != null)
+            if (keeper != null && GameCompat.Member(keeper, "itemDiscountAttempts") is int attempts)
             {
-                int used = Math.Max(0, Math.Min(3, keeper.itemDiscountAttempts));
+                int used = Math.Max(0, Math.Min(3, attempts));
                 state["shopkeeper"] = new Dictionary<string, object> { ["attemptsUsed"] = used, ["attemptsLeft"] = 3 - used };
             }
         }
