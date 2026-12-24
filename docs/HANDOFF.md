@@ -27,7 +27,7 @@ Private-group feature; not meant for `main` unless the owner asks. Goals from th
 - Modes: co-op, race, lockout, separate cards, same card without sync. Up to 6 players.
 - Sync: retained MQTT messages on the public `broker.hivemq.com` (`broker.emqx.io` silently drops retained messages). Only names and ticks are sent.
 - Auto-tick from the companion: monsters seen (via "Who's who" nickname mapping), valuables in the extraction (or found), round, map order, deaths (optional penalty).
-- Open: several monster nicknames are still unmapped (see `DEFAULT_WHO`/`GUESS_WHO` in `src/bingo/auto.ts`).
+- Monster nicknames are mapped from the group's monster list (`DEFAULT_WHO` in `src/bingo/auto.ts`); only "Baby" is unconfirmed.
 
 ## Open
 - **Test in game:**

@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
-import { DEFAULT_WHO, GUESS_WHO } from '../../bingo/auto';
 import { MAX_PLAYERS, MODE_HELP, MODE_LABEL, rerollChoice, type Config, type Goal } from '../../bingo/card';
 import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel, setCount, toggleDone, toggleItem } from '../../bingo/progress';
 import { BROKER_NAME } from '../../bingo/sync';
+import bingoData from '../../data/bingo.json';
 import { MONSTERS } from '../../data';
 import { useBingo, type Bingo, type Player, type Saved } from './useBingo';
 
@@ -295,16 +295,18 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
   );
 }
 
+/** Every monster nickname used on the cards. */
+const NICKNAMES = [...new Set([...bingoData.monsterCombos.flatMap((g) => g.items), ...bingoData.wheel.flatMap((g) => (g.hint === 'monster' ? g.pool : []))])].sort();
+
 /** Which game monster each of your nicknames means. Used by auto-tick. */
 function WhosWho({ b, setSaved }: { b: Bingo; setSaved: (fn: (s: Saved) => Saved) => void }) {
-  const names = [...new Set([...Object.keys(DEFAULT_WHO), ...Object.keys(GUESS_WHO), 'Little Shit', 'Machete Lady', 'Phantom Cop', 'Squishy Boi', 'Gunman', 'Bread Fish', 'Donut Spider', 'Dough Boi', 'Night Crawler', 'Goblin'])].sort();
   const set = (nick: string, id: string) => setSaved((s) => ({ ...s, who: { ...s.who, [nick]: id } }));
   return (
     <section class="panel">
       <h3>Who’s who</h3>
-      <p class="muted small">Pick the game monster behind each nickname so auto-tick can recognise it. Saved in this browser.</p>
+      <p class="muted small">The game monster behind each nickname, used by auto-tick. Change any that are wrong; it’s saved in this browser.</p>
       <div class="bingo-who">
-        {names.map((nick) => (
+        {NICKNAMES.map((nick) => (
           <label>
             <span>{nick}</span>
             <select value={b.who[nick] ?? ''} onChange={(e) => set(nick, (e.target as HTMLSelectElement).value)}>
@@ -313,11 +315,6 @@ function WhosWho({ b, setSaved }: { b: Bingo; setSaved: (fn: (s: Saved) => Saved
                 <option value={m.id}>{m.name}</option>
               ))}
             </select>
-            {!b.who[nick] && GUESS_WHO[nick] && (
-              <button type="button" class="btn small" onClick={() => set(nick, GUESS_WHO[nick])}>
-                {monsterName(GUESS_WHO[nick])}?
-              </button>
-            )}
           </label>
         ))}
       </div>

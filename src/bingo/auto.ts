@@ -9,36 +9,42 @@ import type { Config, Goal } from './card';
 import { countOf, isDone, key, mergeMarks, resetForNewLevel, supersede, withParts, write, type Marks, type Patch } from './progress';
 
 /**
- * Your nicknames → game monsters. Only the clear ones are filled in; the rest are picked
- * in "Who's who" (guesses there are suggestions, never applied by themselves).
+ * Your nicknames → game monsters, from your group's monster list. "Baby" is the one name
+ * that could be two monsters, so it's left for "Who's who".
  */
 export const DEFAULT_WHO: Record<string, string> = {
-  Headman: 'headman',
+  'The Eye': 'peeper',
+  'Slender Baby': 'shadow-child',
+  Gnomes: 'gnome',
+  Duck: 'apex-predator',
+  'Bread Fish': 'spewer',
   Tricycle: 'bella',
   'Balloon Boy': 'birthday-boy',
-  Duck: 'apex-predator',
   Doggo: 'elsa',
-  Gnomes: 'gnome',
-  Bangers: 'banger',
-  Beamer: 'clown',
-  Gambit: 'gambit',
-  'The Eye': 'peeper',
-  Loom: 'loom',
-  Baby: 'rugrat',
-  Forg: 'chef',
+  'Donut Spider': 'tick',
+  'Little Shit': 'rugrat',
   Leggy: 'animal',
-  'Big Boi': 'trudge',
-};
-
-export const GUESS_WHO: Record<string, string> = {
-  'Fly Trap': 'heart-hugger',
-  Death: 'reaper',
-  'The Fuckin Nun': 'robe',
-  'Slender Baby': 'shadow-child',
-  Hontz: 'huntsman',
+  'Night Crawler': 'upscream',
+  Forg: 'chef',
+  'Shadow Man': 'hidden',
+  'Shadow Boi': 'hidden',
+  'Dough Boi': 'bowtie',
   'Butt Brain': 'mentalist',
-  'Shadow Man': 'loom',
-  'Shadow Boi': 'loom',
+  Bangers: 'banger',
+  Gambit: 'gambit',
+  Goblin: 'headgrab',
+  'Fly Trap': 'heart-hugger',
+  'Phantom Cop': 'oogly',
+  Headman: 'headman',
+  Death: 'robe',
+  Gunman: 'huntsman',
+  'Machete Lady': 'reaper',
+  Beamer: 'clown',
+  'Big Boi': 'trudge',
+  'Squishy Boi': 'cleanup-crew',
+  'The Fuckin Nun': 'loom',
+  Loom: 'loom',
+  Hontz: 'pony',
 };
 
 const plain = (s: string) =>
@@ -55,6 +61,8 @@ const GAME_NAME: Record<string, string[]> = {
   monkey: ['toymonkey'],
   smartwatch: ['smartwatch'],
   fumoscara: ['fumoscarada'],
+  meowscara: ['meowscarada'],
+  doubleendeddildo: ['doubledong'],
   pills: ['pill'],
   cubictower: ['cubicsculpture'],
 };

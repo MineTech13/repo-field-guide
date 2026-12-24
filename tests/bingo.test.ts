@@ -24,8 +24,10 @@ describe('goals match the doc', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('maps nicknames only to real monsters', () => {
-    for (const id of Object.values(DEFAULT_WHO)) expect(MONSTERS.some((m) => m.id === id)).toBe(true);
+  it('knows every nickname on the cards except the ambiguous "Baby", and covers all 30 monsters', () => {
+    const used = [...data.monsterCombos.flatMap((g) => g.items), ...data.wheel.flatMap((g) => ('hint' in g && g.hint === 'monster' ? g.pool : []))];
+    expect([...new Set(used.filter((n) => !DEFAULT_WHO[n]))]).toEqual(['Baby']);
+    expect([...new Set(Object.values(DEFAULT_WHO))].sort()).toEqual(MONSTERS.map((m) => m.id).sort());
   });
 });
 
@@ -198,6 +200,8 @@ describe('auto-tick from the companion', () => {
     expect(valuableMatches('Popcorn Merch', 'Desert Popcorn stand')).toBe(true);
     expect(valuableMatches('Zero Gravity Crystal', 'Desert Zero Grav crystal')).toBe(true);
     expect(valuableMatches('Buttplug', 'Butt Plug')).toBe(true);
+    expect(valuableMatches('Meowscara', 'Meowscarada')).toBe(true);
+    expect(valuableMatches('Double Ended Dildo', 'Double Dong')).toBe(true);
     expect(valuableMatches('Horse', 'Desert Horse on wheels')).toBe(false);
   });
 });
