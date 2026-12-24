@@ -2,8 +2,9 @@
   <!--
     R.E.P.O. Field Guide Companion: an optional, read-only BepInEx 5 plugin.
 
-    Game assemblies are referenced from $(REPOGamePath) and are never committed.
-    In the dev container they're mounted read-only at /game/Managed.
+    Game assemblies are never committed. Locally they're referenced from $(REPOGamePath)
+    (the dev container mounts them read-only at /game/Managed). Where that folder doesn't
+    exist (GitHub Actions), stripped reference assemblies come from NuGet instead.
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
@@ -11,7 +12,7 @@
     <RootNamespace>RepoFieldGuide.Companion</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>embedded</DebugType>
     <RestoreAdditionalProjectSources>https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
@@ -24,8 +25,15 @@
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- No local game (CI): reference assemblies from NuGet, compile-time only. -->
+  <ItemGroup Condition="!Exists('$(REPOGamePath)/Assembly-CSharp.dll')">
+    <PackageReference Include="R.E.P.O.GameLibs.Steam" Version="0.4.4-ngd.0" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="6000.3.28" PrivateAssets="all" IncludeAssets="compile" />
+    <Publicize Include="Assembly-CSharp" PublicizeTarget="All" PublicizeCompilerGenerated="false" IncludeOriginalAttributesAttribute="true" Strip="false" />
+  </ItemGroup>
+
   <!-- Game + Unity assemblies (compile-time only; the game provides them at runtime). -->
-  <ItemGroup>
+  <ItemGroup Condition="Exists('$(REPOGamePath)/Assembly-CSharp.dll')">
     <Reference Include="Assembly-CSharp" Publicize="true">
       <HintPath>$(REPOGamePath)/Assembly-CSharp.dll</HintPath>
       <Private>false</Private>

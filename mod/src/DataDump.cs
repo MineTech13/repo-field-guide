@@ -70,7 +70,7 @@ namespace RepoFieldGuide.Companion
                     ["name"] = i.itemName,
                     ["type"] = i.itemType.ToString(),
                     ["disabled"] = i.disabled,
-                    ["status"] = i.status.ToString(),
+                    ["status"] = GameCompat.Member(i, "status")?.ToString(),
                     ["valueMin"] = i.value != null ? i.value.valueMin : (float?)null,
                     ["valueMax"] = i.value != null ? i.value.valueMax : (float?)null,
                     ["maxAmount"] = i.maxAmount,

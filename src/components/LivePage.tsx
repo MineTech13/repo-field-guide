@@ -68,6 +68,12 @@ export function LivePage() {
             </button>{' '}
             <span class="muted small">A made-up level, no game needed. Your own round isn't touched.</span>
           </p>
+          <p class="small">
+            <a href="https://github.com/MineTech13/repo-field-guide/releases/latest" target="_blank" rel="noopener">
+              Download the companion mod
+            </a>{' '}
+            <span class="muted">(r2modman → Settings → Import local mod)</span>
+          </p>
           <RecordingPicker />
           <CompanionPanel snap={snap} />
         </section>

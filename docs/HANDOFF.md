@@ -14,7 +14,8 @@ Notes for continuing work (by a person or a new Claude Code session) inside the 
     - **Unmarked floor changes**: links between layers that meet edge to edge without overlapping.
     - **Partial routes**: when the way isn't explored, the route goes to the closest explored spot.
   - **Spectating** (you're dead): the fog relaxes to what the team can see. The map centres on the player you're watching, and your own head is shown.
-- **Companion mod v0.3.2** (`mod/dist/`, not in git):
+- **Companion mod v0.3.3**, published on GitHub Releases (`.github/workflows/release.yml`, tag `v<mod version>`):
+  - Members newer than the NuGet reference libs are read by reflection (`GameCompat.cs`); enum values are compared by name.
   - The map re-scans until the rooms have spawned.
   - Extractions count as found when they're in an explored room.
   - Map pieces are sent to 5 cm.
@@ -27,10 +28,7 @@ Notes for continuing work (by a person or a new Claude Code session) inside the 
   - Spectating mode.
   - Stair and ramp routes on more maps. Swiftbroom has no stair pieces at all.
 - **The "72K left" report in the shop:** couldn't be reproduced. The recording shows surplus 73 and a $72K basket, and the advisor's math is consistent. Ask the owner which screen showed it.
-- **Merge `live-companion` into `main`** once the owner is happy (ask first).
 - **Not done yet:**
-  - `release.yml`: a `v*` tag makes a GitHub Release with the mod zip.
-  - A CI build of the mod.
   - Help-level preset, MenuLib page, Canvas HUD, REPOLib teammate sharing.
 
 ## Hard rules

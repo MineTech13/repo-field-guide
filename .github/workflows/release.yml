@@ -1,0 +1,35 @@
+# Push a tag like v0.3.3 (the companion mod's version) to publish a GitHub Release with the mod zip.
+name: Release companion mod
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the mod version
+        run: |
+          manifest=$(jq -r .version_number mod/thunderstore/manifest.json)
+          csproj=$(sed -n 's#.*<Version>\(.*\)</Version>.*#\1#p' mod/RepoFieldGuide.Companion.csproj)
+          plugin=$(sed -n 's#.*string Version = "\(.*\)";.*#\1#p' mod/src/Plugin.cs)
+          echo "tag=$GITHUB_REF_NAME manifest=$manifest csproj=$csproj plugin=$plugin"
+          [ "$GITHUB_REF_NAME" = "v$manifest" ] && [ "$manifest" = "$csproj" ] && [ "$manifest" = "$plugin" ]
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build and pack
+        run: bash mod/pack.sh
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" mod/dist/*.zip \
+            --title "Companion mod $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md \
+            --generate-notes

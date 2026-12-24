@@ -167,9 +167,10 @@ namespace RepoFieldGuide.Companion
             {
                 if (f == null) continue;
                 var t = f.Type;
-                int kind = t == DirtFinderMapFloor.FloorType.Floor_Stairs ? 2
-                    : t.ToString().Contains("Diagonal") ? 1
-                    : t == DirtFinderMapFloor.FloorType.Truck_Floor || t == DirtFinderMapFloor.FloorType.Truck_Wall ? 3
+                var floorName = t.ToString(); // compared by name: enum numbers can shift between game versions
+                int kind = floorName == "Floor_Stairs" ? 2
+                    : floorName.Contains("Diagonal") ? 1
+                    : floorName == "Truck_Floor" || floorName == "Truck_Wall" ? 3
                     : t.ToString().EndsWith("_Wall") ? 4 : 0;
                 if (t.ToString().EndsWith("_Wall")) continue; // truck/extraction walls, not floor
                 // Map pieces are squares (1x1, 0.5x0.5, 0.25x0.25) anchored at a corner, scaled by the transform.
@@ -323,7 +324,7 @@ namespace RepoFieldGuide.Companion
                     bool current = rd.extractionPointCurrent == ep;
                     // Found = active/used, its own room explored, or it stands in a room someone explored
                     // (the game only marks the pad's own little room when you stand right on it).
-                    bool known = current || ep.currentState != ExtractionPoint.State.Idle || (rv != null && rv.Explored) || InExplored(go.transform.position);
+                    bool known = current || ep.currentState.ToString() != "Idle" || (rv != null && rv.Explored) || InExplored(go.transform.position);
                     if (!known) continue; // not found yet
                     points.Add(new Dictionary<string, object>
                     {
