@@ -3,7 +3,9 @@ import data from '../src/data/bingo.json';
 import { applyAuto, DEFAULT_WHO, valuableMatches } from '../src/bingo/auto';
 import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Goal } from '../src/bingo/card';
 import { completedLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
-import { connectPacket, parsePlayer, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
+import { connectPacket, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
+import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
+import { fromFeed, identify } from '../src/bingo/auto';
 import type { GameStateV1 } from '../src/live/schema';
 import { MONSTERS } from '../src/data';
 
@@ -24,9 +26,9 @@ describe('goals match the doc', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('knows every nickname on the cards except the ambiguous "Baby", and covers all 30 monsters', () => {
+  it('knows every nickname on the cards, and covers all 30 monsters', () => {
     const used = [...data.monsterCombos.flatMap((g) => g.items), ...data.wheel.flatMap((g) => ('hint' in g && g.hint === 'monster' ? g.pool : []))];
-    expect([...new Set(used.filter((n) => !DEFAULT_WHO[n]))]).toEqual(['Baby']);
+    expect([...new Set(used.filter((n) => !DEFAULT_WHO[n]))]).toEqual([]);
     expect([...new Set(Object.values(DEFAULT_WHO))].sort()).toEqual(MONSTERS.map((m) => m.id).sort());
   });
 });
@@ -218,10 +220,72 @@ describe('sync messages', () => {
   });
 
   it('drops junk from other people', () => {
-    expect(parsePlayer('a', 'not json')).toBeNull();
-    expect(parsePlayer('a', '{"name":1}')).toBeNull();
-    const p = parsePlayer('a', JSON.stringify({ name: 'x'.repeat(99), marks: { ok: { v: true, t: 1 }, bad: { v: { a: 1 }, t: 1 } } }));
-    expect(p!.name).toHaveLength(24);
-    expect(Object.keys(p!.marks)).toEqual(['ok']);
+    expect(clean(null)).toBeNull();
+    expect(clean({ from: 'BAD/..', n: 1 })).toBeNull();
+    const m = clean({ from: 'abcd', n: 1, name: 'x'.repeat(99), marks: { ok: { v: true, t: 1 }, bad: { v: { a: 1 }, t: 1 } } });
+    expect(m!.name).toHaveLength(24);
+    expect(Object.keys(m!.marks!)).toEqual(['ok']);
+  });
+});
+
+describe('encryption', () => {
+  it('gives the same room to everyone with the link, and nothing readable to others', async () => {
+    const room = await openRoom('abcdefgh23456789abcdefgh');
+    const sealed = await seal(room, { from: 'playerid', n: 5, name: 'SecretName', marks: { 'd:x': { v: true, t: 1 } } });
+    expect(atob(sealed)).not.toContain('SecretName');
+    expect(atob(sealed)).not.toContain('playerid');
+    expect(room.topic).not.toContain('abcdefgh');
+    const again = await openRoom('abcdefgh23456789abcdefgh');
+    expect(again.topic).toBe(room.topic);
+    expect((await unseal(again, sealed))?.name).toBe('SecretName');
+  });
+
+  it('rejects other keys and tampering', async () => {
+    const room = await openRoom('abcdefgh23456789abcdefgh');
+    const sealed = await seal(room, { from: 'playerid', n: 1 });
+    expect(await unseal(await openRoom('zzzzzzzz23456789abcdefgh'), sealed)).toBeNull();
+    const bytes = atob(sealed).split('');
+    bytes[20] = String.fromCharCode(bytes[20].charCodeAt(0) ^ 1);
+    expect(await unseal(room, btoa(bytes.join('')))).toBeNull();
+    expect(await unseal(room, 'not base64 !!')).toBeNull();
+  });
+
+  it('gives a player a different slot in every room', async () => {
+    expect(await playerTag('room1', 'me')).not.toBe(await playerTag('room2', 'me'));
+    expect(await playerTag('room1', 'me')).toMatch(/^[a-f0-9]{16}$/);
+  });
+});
+
+describe('host feed', () => {
+  const feed: Feed = {
+    at: 1,
+    level: 2,
+    map: 'Headman Manor',
+    valuables: [],
+    crew: [
+      { name: 'Host', seen: ['ENEMY.DUCK'], dead: false },
+      { name: 'Buddy', seen: ['ENEMY.ELSA'], dead: true },
+    ],
+  };
+
+  it('counts everyone’s sightings in co-op but only your own death', () => {
+    const coop = fromFeed(feed, 'Host', true);
+    expect(coop.seen).toHaveLength(2);
+    expect(coop.me?.dead).toBe(false);
+    expect(fromFeed(feed, 'Buddy', false).seen).toEqual([{ key: 'ENEMY.ELSA' }]);
+    expect(fromFeed(feed, null, false).seen).toEqual([]);
+  });
+
+  it('finds you by pick, game name or nickname', () => {
+    expect(identify(feed, 'Buddy', 'Host', 'x')).toBe('Buddy');
+    expect(identify(feed, undefined, undefined, 'buddy')).toBe('Buddy');
+    expect(identify(feed, undefined, undefined, 'nobody')).toBeNull();
+  });
+
+  it('leaves team-wide goals to be claimed by hand in lockout', () => {
+    const tech: Goal = { id: 'v', cat: 'valuable', title: 'Tech', nick: 'Comtek', items: ['Phone'], itemKind: 'valuable', singleLevel: true };
+    const live = fromFeed({ ...feed, valuables: [{ name: 'Arctic Phone', inHaul: true }] }, 'Host', false);
+    expect(applyAuto(live, [tech], {}, DEFAULT_WHO, {}, { mode: 'lockout' }).patch[key.item('v', 0)]).toBeUndefined();
+    expect(applyAuto(live, [tech], {}, DEFAULT_WHO, {}, { mode: 'race' }).patch[key.item('v', 0)]).toBe(true);
   });
 });

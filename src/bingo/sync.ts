@@ -1,21 +1,13 @@
 /**
  * Live sync without a server of our own: a tiny MQTT client on a public broker. Each player
- * publishes their own progress as a retained message under the card's room, so someone who
- * joins or reloads gets everything at once. Only bingo ticks and the player name are sent.
- * The server is public: the card link keeps rooms apart, but it is no protection. Anyone
- * can read or overwrite any room there, so nothing private belongs in it.
+ * keeps one retained message in the card's room, so someone who joins or reloads gets
+ * everything at once. Messages arrive here already encrypted (see codec.ts): the broker sees
+ * a random-looking topic, a per-room player slot and unreadable bytes. Anyone can still
+ * connect to a public broker and disrupt a room, but not read it or forge a message.
  */
-import type { Mark, Marks } from './progress';
-
 export const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 export const BROKER_NAME = 'broker.hivemq.com';
-const ROOT = 'repo-field-guide/bingo/v1';
-
-export interface PlayerState {
-  id: string;
-  name: string;
-  marks: Marks;
-}
+const ROOT = 'repo-field-guide/bingo/v2';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -81,24 +73,6 @@ export function readPublish(body: Uint8Array): { topic: string; payload: string 
   return { topic: dec.decode(body.subarray(2, 2 + n)), payload: dec.decode(body.subarray(2 + n)) };
 }
 
-/** Anything from the broker is untrusted: keep only well-formed values. */
-export function parsePlayer(id: string, payload: string): PlayerState | null {
-  if (payload.length > 100_000) return null;
-  try {
-    const raw = JSON.parse(payload) as { name?: unknown; marks?: unknown };
-    if (typeof raw.name !== 'string' || !raw.marks || typeof raw.marks !== 'object') return null;
-    const marks: Marks = {};
-    for (const [k, m] of Object.entries(raw.marks as Record<string, Mark>).slice(0, 2000)) {
-      const v = m?.v;
-      const ok = v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80);
-      if (k.length <= 60 && ok && Number.isFinite(m.t) && k !== '__proto__') marks[k] = { v, t: m.t };
-    }
-    return { id, name: raw.name.slice(0, 24) || '?', marks };
-  } catch {
-    return null;
-  }
-}
-
 export type SyncStatus = 'connecting' | 'online' | 'offline';
 
 export class SyncRoom {
@@ -110,20 +84,21 @@ export class SyncRoom {
   private ping: ReturnType<typeof setInterval> | null = null;
   private latest: string | null = null;
   private online = false;
+  private quiet = false;
   private known = new Set<string>();
 
   constructor(
-    private room: string,
+    private topic: string,
     private me: string,
-    private onPlayer: (id: string, state: PlayerState | null) => void,
+    private onData: (tag: string, data: string) => void,
     private onStatus: (s: SyncStatus) => void,
     private url = BROKER,
   ) {
     this.open();
   }
 
-  private topic(id: string) {
-    return `${ROOT}/${this.room}/${id}`;
+  private slot(tag: string) {
+    return `${ROOT}/${this.topic}/${tag}`;
   }
 
   private open() {
@@ -134,7 +109,8 @@ export class SyncRoom {
     this.ws = ws;
     this.buf = new Uint8Array(0);
     this.known.clear();
-    ws.onopen = () => ws.send(connectPacket(`rfg-${this.me}`));
+    const client = crypto.getRandomValues(new Uint32Array(2)).join('-');
+    ws.onopen = () => ws.send(connectPacket(`rfg-${client}`.slice(0, 23)));
     ws.onmessage = (e) => this.receive(new Uint8Array(e.data as ArrayBuffer));
     ws.onclose = () => {
       this.online = false;
@@ -158,44 +134,45 @@ export class SyncRoom {
         if (p.body[1] !== 0) return this.ws?.close();
         this.online = true;
         this.retry = 1000;
-        this.ws?.send(subscribePacket(`${ROOT}/${this.room}/+`));
+        this.ws?.send(subscribePacket(`${ROOT}/${this.topic}/+`));
         this.ping = setInterval(() => this.ws?.send(pingPacket()), 30_000);
         this.flush();
         this.onStatus('online');
       } else if (p.type === 3) {
         const { topic, payload } = readPublish(p.body);
-        const id = topic.slice(topic.lastIndexOf('/') + 1);
-        if (id === this.me || !/^[a-z0-9]{4,24}$/.test(id)) continue;
-        if (!payload) {
-          this.known.delete(id);
-          this.onPlayer(id, null);
-        } else {
-          const state = parsePlayer(id, payload);
-          if (!state) continue;
-          this.onPlayer(id, state);
-          // Someone new: send ours again, in case the server didn't keep it for them.
-          if (!this.known.has(id)) {
-            this.known.add(id);
-            this.flush();
-          }
+        const tag = topic.slice(topic.lastIndexOf('/') + 1);
+        // Empty payloads are ignored: anyone on a public broker could send one.
+        if (tag === this.me || !payload || !/^[a-f0-9]{16}$/.test(tag)) continue;
+        this.onData(tag, payload);
+        // Someone new: send ours again, in case the server didn't keep it for them.
+        if (!this.known.has(tag)) {
+          this.known.add(tag);
+          this.flush();
         }
       }
     }
   }
 
   private flush() {
-    if (this.online && this.latest != null) this.ws?.send(publishPacket(this.topic(this.me), this.latest));
+    if (this.online && !this.quiet && this.latest != null) this.ws?.send(publishPacket(this.slot(this.me), this.latest));
   }
 
-  publish(state: PlayerState) {
-    this.latest = JSON.stringify({ name: state.name, marks: state.marks });
+  /** Keep this as your message in the room. */
+  publish(data: string) {
+    this.latest = data;
     this.flush();
   }
 
-  /** Remove a player's retained progress from the room (yourself when leaving, or a stale one). */
-  forget(id: string) {
-    if (id === this.me) this.latest = null;
-    if (this.online) this.ws?.send(publishPacket(this.topic(id), ''));
+  /** While everyone syncs through the game, listen but don't send. */
+  setQuiet(quiet: boolean) {
+    if (this.quiet === quiet) return;
+    this.quiet = quiet;
+    this.flush();
+  }
+
+  /** Put a message in another player's slot (to take someone who left off the card). */
+  notice(tag: string, data: string) {
+    if (this.online) this.ws?.send(publishPacket(this.slot(tag), data));
   }
 
   close() {

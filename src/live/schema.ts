@@ -19,6 +19,12 @@ export interface GameStateV1 {
   /** Run currency in $K. */
   surplusK?: number;
   seen?: LiveEncounter[];
+  /** Only with companion 0.4+ in a multiplayer lobby, and only on the live link. */
+  bingo?: LiveBingo;
+  /** You are hosting. */
+  host?: boolean;
+  /** Host only, in a level: what each player had on screen (for bingo). */
+  crew?: { name: string; isLocal?: boolean; seen: string[]; dead?: boolean }[];
   /** Only while in the shop: one entry per physical copy. */
   shelf?: LiveShelfItem[];
   /** Only in the shop: copies in the checkout area, with the running total. */
@@ -61,6 +67,15 @@ export interface LiveTeammate {
   lastSeenAgo?: number;
   /** 'live' while you're dead and spectating (you can watch everyone). */
   lastSeenHow?: 'seen' | 'ping' | 'live';
+}
+
+/** Bingo states passed on by the companion mods of the other players in the lobby. */
+export interface LiveBingo {
+  /** The room your own state is for (empty until the page has sent it). */
+  room: string;
+  /** Players in the game lobby, you included. */
+  players: number;
+  peers: { tag: string; data: string }[];
 }
 
 export interface LiveLayout {

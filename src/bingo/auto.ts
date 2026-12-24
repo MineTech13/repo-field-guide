@@ -4,13 +4,13 @@
  * marks, so anything ticked or unticked by hand stays as you set it.
  */
 import { matchMap, matchMonster } from '../live/apply';
+import type { Feed } from './codec';
 import type { GameStateV1 } from '../live/schema';
 import type { Config, Goal } from './card';
 import { countOf, isDone, key, mergeMarks, resetForNewLevel, supersede, withParts, write, type Marks, type Patch } from './progress';
 
 /**
- * Your nicknames → game monsters, from your group's monster list. "Baby" is the one name
- * that could be two monsters, so it's left for "Who's who".
+ * Your nicknames → game monsters, from your group's monster list.
  */
 export const DEFAULT_WHO: Record<string, string> = {
   'The Eye': 'peeper',
@@ -23,6 +23,7 @@ export const DEFAULT_WHO: Record<string, string> = {
   Doggo: 'elsa',
   'Donut Spider': 'tick',
   'Little Shit': 'rugrat',
+  Baby: 'rugrat',
   Leggy: 'animal',
   'Night Crawler': 'upscream',
   Forg: 'chef',
@@ -96,7 +97,7 @@ export function applyAuto(
   view: Marks,
   who: Record<string, string>,
   memory: AutoMemory,
-  { collect = 'haul', spin = true }: Partial<Pick<Config, 'collect' | 'spin'>> = {},
+  { collect = 'haul', spin = true, mode }: Partial<Pick<Config, 'collect' | 'spin' | 'mode'>> = {},
 ): AutoResult {
   const next: AutoMemory = { ...memory };
   const patch: Patch = {};
@@ -124,7 +125,9 @@ export function applyAuto(
   if (seen[key.level]?.v !== level) put({ [key.level]: level });
 
   const met = new Set((live.seen ?? []).map(matchMonster).filter(Boolean));
-  const found = (live.layout?.valuables ?? []).filter((v) => collect === 'found' || v.inHaul).map((v) => v.name);
+  // In lockout, things the whole team gets at once would go to whoever's clock is ahead: claim those by hand.
+  const personalOnly = mode === 'lockout';
+  const found = personalOnly ? [] : (live.layout?.valuables ?? []).filter((v) => collect === 'found' || v.inHaul).map((v) => v.name);
 
   for (const g of card) {
     if (isDone(seen, g) || seen[key.done(g.id)]?.v === false) continue;
@@ -133,7 +136,7 @@ export function applyAuto(
       const hit =
         (g.pickKind === 'monster' && !!who[g.pick] && met.has(who[g.pick])) ||
         (g.pickKind === 'valuable' && found.some((f) => valuableMatches(g.pick!, f))) ||
-        (g.pickKind === 'map' && matchMap(live.map) === WHEEL_MAP[g.pick.toLowerCase()]);
+        (!personalOnly && g.pickKind === 'map' && matchMap(live.map) === WHEEL_MAP[g.pick.toLowerCase()]);
       if (hit) put({ [key.done(g.id)]: true });
     }
 
@@ -146,13 +149,13 @@ export function applyAuto(
     if (Object.keys(ticks).length) put(withParts(seen, g, ticks));
 
     // "Get to round N": the game's level counter, raised when a level starts.
-    if (g.auto === 'round' && typeof live.levelsCompleted === 'number' && (changed || !seen[key.count(g.id)])) {
+    if (!personalOnly && g.auto === 'round' && typeof live.levelsCompleted === 'number' && (changed || !seen[key.count(g.id)])) {
       const round = live.levelsCompleted + 1;
       if (round > countOf(seen, g)) put(withParts(seen, g, { [key.count(g.id)]: round }));
     }
 
     // "All maps one after another": each new level either continues the order or starts over.
-    if (g.ordered && changed) {
+    if (!personalOnly && g.ordered && changed) {
       const order = g.items!.map((m) => m.toLowerCase());
       const map = matchMap(live.map) ?? '';
       const isMap = (i: number) => !!map && WHEEL_MAP[order[i]] === map;
@@ -167,4 +170,32 @@ export function applyAuto(
     }
   }
   return { patch, reset, memory: next, newLevel, died };
+}
+
+/**
+ * The host's feed as if it were your own game. `identity` is your in-game name; in co-op
+ * (`everyone`) monsters anyone saw count, but a death is only ever your own.
+ */
+export function fromFeed(feed: Feed, identity: string | null, everyone: boolean): GameStateV1 {
+  const mine = feed.crew.find((c) => c.name === identity);
+  const seen = everyone ? [...new Set(feed.crew.flatMap((c) => c.seen))] : (mine?.seen ?? []);
+  return {
+    v: 1,
+    phase: 'level',
+    levelsCompleted: feed.level,
+    map: feed.map ?? undefined,
+    me: mine ? { dead: mine.dead } : undefined,
+    seen: seen.map((key) => ({ key })),
+    layout: { valuables: feed.valuables.map((v) => ({ ...v, value: 0, at: [0, 0, 0] })) },
+  } as GameStateV1;
+}
+
+/** Which crew member you are: the one you picked, your own game name, or a matching nickname. */
+export function identify(feed: Feed, picked: string | undefined, gameName: string | undefined, nickname: string): string | null {
+  const names = feed.crew.map((c) => c.name);
+  for (const want of [picked, gameName, nickname]) {
+    const hit = want && names.find((n) => n.toLowerCase() === want.toLowerCase());
+    if (hit) return hit;
+  }
+  return null;
 }

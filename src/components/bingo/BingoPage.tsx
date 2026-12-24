@@ -31,7 +31,7 @@ export function BingoPage({ code }: { code?: string }) {
   );
 }
 
-const PUBLIC_NOTE = 'Names and ticks go through a public server that others could read or overwrite, so use a nickname.';
+const PUBLIC_NOTE = 'Names and ticks are encrypted with a key that’s only in the invite link, so only people you send it to can read them.';
 
 function NameField({ value, onInput }: { value: string; onInput: (v: string) => void }) {
   return (
@@ -88,7 +88,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
 }
 
 function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) => Saved) => void }) {
-  const [cfg, setCfg] = useState<Config>(() => defaultConfig(randomId()));
+  const [cfg, setCfg] = useState<Config>(() => defaultConfig(randomId(24)));
   const [name, setName] = useState(saved.name);
   const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }));
   const pool = goalPool(cfg).length;
@@ -97,7 +97,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
 
   const start = () => {
     setSaved((s) => ({ ...s, name: name.trim() || 'Player' }));
-    location.hash = `#/bingo/${encodeConfig({ ...cfg, id: randomId() })}`;
+    location.hash = `#/bingo/${encodeConfig({ ...cfg, id: randomId(24) })}`;
   };
 
   return (
@@ -139,6 +139,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
         <Choice label="Card size" value={cfg.size} options={[[3, '3×3'], [4, '4×4'], [5, '5×5']]} onChange={(size) => set({ size })} />
         {cfg.mode !== 'lockout' && <Choice label="To win" value={cfg.win} options={[[1, '1 line'], [2, '2 lines'], [3, '3 lines'], ['all', 'Blackout']]} onChange={(win) => set({ win })} />}
         <Choice label="Numbers (doors, lids, rounds…)" value={cfg.diff} options={[['chill', 'Chill'], ['normal', 'Full range'], ['chaos', 'Chaos']]} onChange={(diff) => set({ diff })} />
+        <Choice label="Auto-tick from (companion mod)" value={cfg.feed} options={[['own', 'Each player’s own mod'], ['host', 'The host’s mod is enough']]} onChange={(feed) => set({ feed })} />
         <Choice label="Auto-tick valuables when (companion mod)" value={cfg.collect} options={[['haul', 'They’re in the extraction'], ['found', 'You find them']]} onChange={(collect) => set({ collect })} />
         <Choice label="When you die" value={cfg.pen} options={[['off', 'Nothing'], ['random', 'Lose a random one'], ['choose', 'Choose one to lose']]} onChange={(pen) => set({ pen })} />
         <Choice label="Re-rolls for squares you hate" value={cfg.rerolls} options={[[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5']]} onChange={(rerolls) => set({ rerolls })} />

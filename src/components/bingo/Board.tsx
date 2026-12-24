@@ -71,8 +71,13 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
           <p class="muted small">{MODE_HELP[cfg.mode]}</p>
         </div>
         <div class="bingo-actions">
-          {b.synced && (
-            <span class={`bingo-net ${b.status}`} title={`Ticks and names are shared through ${BROKER_NAME}`}>
+          {b.gameOnly && (
+            <span class="bingo-net online" title="Everyone on this card syncs through the game, so nothing is sent to the web server">
+              ● Synced through the game
+            </span>
+          )}
+          {b.synced && !b.gameOnly && (
+            <span class={`bingo-net ${b.status}`} title={`Ticks and names are shared, encrypted, through ${BROKER_NAME}`}>
               {b.status === 'online' ? '● Synced' : b.status === 'connecting' ? '◌ Connecting…' : '○ Offline, retrying'}
             </span>
           )}
@@ -123,6 +128,23 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
             ))}
             {b.losses().length === 0 && <span class="muted">Nothing left to lose.</span>}
           </div>
+        </section>
+      )}
+      {cfg.feed === 'host' && (
+        <section class="panel bingo-host">
+          {b.hostFeed ? (
+            <label>
+              <span>Auto-tick from the host’s mod. You are, in game:</span>
+              <select value={b.identity ?? ''} onChange={(e) => b.pickIngame((e.target as HTMLSelectElement).value)}>
+                <option value="">pick your name</option>
+                {b.hostFeed.crew.map((c) => (
+                  <option value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span class="muted small">Auto-tick comes from the host’s mod. It starts once the host has this card open with the game connected, in a level.</span>
+          )}
         </section>
       )}
       {who && <WhosWho b={b} setSaved={setSaved} />}

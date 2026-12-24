@@ -3,19 +3,25 @@
  * auto-tracking and death penalties. Saved in this browser.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyAuto, DEFAULT_WHO, type AutoMemory } from '../../bingo/auto';
+import { applyAuto, DEFAULT_WHO, fromFeed, identify, type AutoMemory } from '../../bingo/auto';
+import type { Feed } from '../../bingo/codec';
+import { Hub, type Peer } from '../../bingo/hub';
 import { generateCard, randomId, type Config, type Goal, type Rerolls } from '../../bingo/card';
 import { completedLines, isDone, losable, lose, lossText, mergeMarks, owner, supersede, write, type Loss, type Marks, type Patch } from '../../bingo/progress';
-import { SyncRoom, type PlayerState, type SyncStatus } from '../../bingo/sync';
+import type { SyncStatus } from '../../bingo/sync';
 import { useLive } from '../../live/store';
 
 const STORE = 'repo-field-guide:bingo:v1';
+/** A host feed older than this is from an earlier session. */
+const FEED_AGE = 15 * 60_000;
 
 export interface CardSave {
   code: string;
   marks: Marks;
   memory: AutoMemory;
-  others: Record<string, PlayerState>;
+  others: Record<string, Peer>;
+  /** Your in-game name, when auto-tick comes from the host. */
+  ingame?: string;
   /** Deaths still waiting for you to choose what to lose. */
   pending: number;
   log: string[];
@@ -61,7 +67,10 @@ export function rerollsOf(marks: Marks): Rerolls {
   return out;
 }
 
-export interface Player extends PlayerState {
+export interface Player {
+  id: string;
+  name: string;
+  marks: Marks;
   me: boolean;
   color: number;
   card: Goal[];
@@ -74,7 +83,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   const slot = saved.cards[cfg.id];
   const card$ = slot && slot.code === code ? slot : emptyCard(code);
   const [status, setStatus] = useState<SyncStatus>('offline');
-  const room = useRef<SyncRoom | null>(null);
+  const hub = useRef<Hub | null>(null);
   const synced = cfg.mode !== 'solo';
   const me = saved.id;
   const myName = saved.name || 'Player';
@@ -86,35 +95,77 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
       return { ...s, last: code, cards: { ...rest, [cfg.id]: fn(current) } };
     });
 
+  // ---- the game link (only a real one, never the demo or a replay) ----
+  const snap = useLive();
+  const live = snap.status === 'live' && snap.source === 'live' && !snap.demo ? snap.data : null;
+  const port = useRef<number | null>(null);
+  port.current = live ? snap.port : null;
+
   // ---- sync ----
   useEffect(() => {
     update((c) => c); // remember this card
-    if (!synced || typeof WebSocket === 'undefined') return;
-    const r = new SyncRoom(
-      cfg.id,
-      me,
-      (id, state) =>
+    if (!synced || typeof WebSocket === 'undefined' || !crypto.subtle) return;
+    const h = new Hub(cfg.id, me, {
+      onPeer: (id, peer) =>
         update((c) => {
           const others = { ...c.others };
-          if (state) others[id] = state;
+          if (peer) others[id] = peer;
           else delete others[id];
           return { ...c, others };
         }),
-      setStatus,
-    );
-    room.current = r;
+      onStatus: setStatus,
+      relay: (room, tag, data) => {
+        if (port.current == null) return;
+        // Older mods answer "not allowed": then the web sync carries it.
+        void fetch(`http://127.0.0.1:${port.current}/bingo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, tag, data }) }).catch(() => {});
+      },
+    });
+    hub.current = h;
     return () => {
-      room.current = null;
-      r.close();
+      hub.current = null;
+      h.close();
     };
   }, [cfg.id, code, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Publish shortly after your own progress or name changes.
+  // What the game says: your own mod, or (if this card is set up that way) the host's.
+  const hostContent =
+    cfg.feed === 'host' && live?.host && live.crew && live.phase === 'level'
+      ? {
+          level: live.levelsCompleted ?? 0,
+          map: live.map ?? null,
+          valuables: (live.layout?.valuables ?? []).map((v) => ({ name: v.name, inHaul: v.inHaul === true })),
+          crew: live.crew.map((c) => ({ name: c.name, seen: c.seen, dead: c.dead === true })),
+        }
+      : null;
+  const hostKey = JSON.stringify(hostContent);
+  const myFeed = useMemo<Feed | undefined>(() => (hostContent ? { at: Date.now(), ...hostContent } : undefined), [hostKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Send shortly after your own progress, name or host feed changes.
   useEffect(() => {
     if (!synced) return;
-    const t = setTimeout(() => room.current?.publish({ id: me, name: myName, marks: card$.marks }), 300);
+    const t = setTimeout(() => void hub.current?.send({ name: myName, marks: card$.marks, feed: myFeed }), 300);
     return () => clearTimeout(t);
-  }, [card$.marks, myName, synced, code]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [card$.marks, myName, myFeed, synced, code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Through the game: take in what the others' mods passed on.
+  const bingo = live?.bingo;
+  const reposted = useRef(0);
+  useEffect(() => {
+    const h = hub.current;
+    if (!h || !live) return;
+    for (const p of bingo?.peers ?? []) void h.receive(p.tag, p.data);
+    // The mod doesn't have our state (just started, or restarted): send it again.
+    if (h.topic && (bingo?.room ?? '') !== h.topic && Date.now() - reposted.current > 5000) {
+      reposted.current = Date.now();
+      void h.repost();
+    }
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Everyone in the lobby is on this card through the game, and nobody else is: no need for the web.
+  const gamePeers = bingo?.peers ?? [];
+  const gameOnly =
+    !!bingo && !!hub.current && bingo.room === hub.current.topic && bingo.players > 1 && gamePeers.length === bingo.players - 1 && Object.values(card$.others).every((o) => gamePeers.some((p) => p.tag === o.tag));
+  useEffect(() => hub.current?.setQuiet(gameOnly), [gameOnly, code]);
 
   // ---- card and views ----
   const others = Object.values(card$.others);
@@ -157,13 +208,23 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   const choose = (loss: Loss) =>
     update((c) => ({ ...c, pending: Math.max(0, c.pending - 1), marks: write(c.marks, view, lose(view, loss)), log: log(c, `💀 You gave up ${lossText(loss)}.`) }));
 
-  // ---- auto-tracking from the game (only a real live link, never the demo or a replay) ----
-  const snap = useLive();
-  const live = snap.status === 'live' && snap.source === 'live' && !snap.demo ? snap.data : null;
+  // ---- auto-tracking ----
+  const hostFeed =
+    cfg.feed === 'host'
+      ? (myFeed ??
+        Object.values(card$.others)
+          .map((o) => o.feed)
+          .filter((f): f is Feed => !!f && Date.now() - f.at < FEED_AGE)
+          .sort((x, y) => y.at - x.at)[0])
+      : undefined;
+  const gameName = live?.crew?.find((c) => c.isLocal)?.name ?? live?.team?.find((p) => p.isLocal)?.name;
+  const identity = hostFeed ? identify(hostFeed, card$.ingame, gameName, myName) : null;
+  const source = hostFeed ? fromFeed(hostFeed, identity, cfg.mode === 'coop') : live;
+  const sourceKey = hostFeed ? `${hostFeed.at}|${identity}` : live;
   const who = { ...DEFAULT_WHO, ...saved.who };
   useEffect(() => {
-    if (!live) return;
-    const result = applyAuto(live, card, view, who, card$.memory, cfg);
+    if (!source) return;
+    const result = applyAuto(source, card, view, who, card$.memory, cfg);
     const changed = Object.keys(result.patch).length + Object.keys(result.reset).length > 0;
     const marksAfter = (own: Marks) => {
       const cleared = supersede(own, view, result.reset);
@@ -177,10 +238,13 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
         log: Object.keys(result.reset).length ? log(c, 'New level: unfinished one-level combos reset.') : c.log,
       }));
     if (result.died) die();
-  }, [live, code, JSON.stringify(who)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sourceKey, code, JSON.stringify(who)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickIngame = (name: string) => update((c) => ({ ...c, ingame: name }));
 
   const forget = (id: string) => {
-    room.current?.forget(id);
+    const tag = card$.others[id]?.tag;
+    if (tag) void hub.current?.remove(id, tag);
     update((c) => {
       const next = { ...c.others };
       const gone = next[id];
@@ -191,7 +255,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
     });
   };
 
-  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live };
+  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live, gameOnly, gamePeers: gamePeers.length, hostFeed, identity, pickIngame };
 }
 
 export type Bingo = ReturnType<typeof useBingo>;

@@ -32,6 +32,8 @@ export interface Config {
   oneLevel: boolean;
   /** When auto-tick counts a valuable: once it's in the extraction, or as soon as you find it. */
   collect: 'haul' | 'found';
+  /** Auto-tick from each player's own companion mod, or from what the host's mod saw. */
+  feed: 'own' | 'host';
 }
 
 export interface Goal {
@@ -98,6 +100,7 @@ export const defaultConfig = (id: string): Config => ({
   spin: true,
   oneLevel: true,
   collect: 'haul',
+  feed: 'own',
 });
 
 // ---- seeded randomness ----
@@ -267,6 +270,7 @@ export function decodeConfig(code: string): Config | null {
       spin: raw.spin !== false,
       oneLevel: raw.oneLevel !== false,
       collect: one(raw.collect, ['haul', 'found'] as const, d.collect),
+      feed: one(raw.feed, ['own', 'host'] as const, d.feed),
     };
   } catch {
     return null;
