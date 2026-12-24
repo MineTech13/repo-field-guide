@@ -2,7 +2,8 @@
  * Live sync without a server of our own: a tiny MQTT client on a public broker. Each player
  * publishes their own progress as a retained message under the card's room, so someone who
  * joins or reloads gets everything at once. Only bingo ticks and the player name are sent.
- * Anyone who has the card link can read and write that room.
+ * The server is public: the card link keeps rooms apart, but it is no protection. Anyone
+ * can read or overwrite any room there, so nothing private belongs in it.
  */
 import type { Mark, Marks } from './progress';
 
@@ -89,7 +90,7 @@ export function parsePlayer(id: string, payload: string): PlayerState | null {
     const marks: Marks = {};
     for (const [k, m] of Object.entries(raw.marks as Record<string, Mark>).slice(0, 2000)) {
       const v = m?.v;
-      const ok = v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 40);
+      const ok = v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80);
       if (k.length <= 60 && ok && Number.isFinite(m.t) && k !== '__proto__') marks[k] = { v, t: m.t };
     }
     return { id, name: raw.name.slice(0, 24) || '?', marks };

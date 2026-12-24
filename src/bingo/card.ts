@@ -198,34 +198,45 @@ function build(cfg: Config, { cat, raw }: Source, seed: string): Goal {
 
 export const FREE: Goal = { id: 'free', cat: 'free', title: 'FREE', nick: '', singleLevel: false };
 
-/**
- * The card for a setup. `owner` only matters for separate cards (each player gets their own);
- * `rerolls` maps a square index to how often it was re-rolled.
- */
-export function generateCard(cfg: Config, owner = '', rerolls: Record<number, number> = {}): Goal[] {
-  const seed = cfg.mode === 'separate' ? `${cfg.id}:${owner}` : cfg.id;
+/** The goal ids a square was re-rolled to, oldest first, per square index. */
+export type Rerolls = Record<number, string[]>;
+
+const seedFor = (cfg: Config, owner: string) => (cfg.mode === 'separate' ? `${cfg.id}:${owner}` : cfg.id);
+
+function baseSources(cfg: Config, seed: string): Source[] {
   const rnd = seeded(seed);
-  const pool = goalPool(cfg);
-  const shuffled = [...pool];
+  const shuffled = [...goalPool(cfg)];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
-  const goals = shuffled.slice(0, neededGoals(cfg)).map((s) => build(cfg, s, seed));
+  return shuffled.slice(0, neededGoals(cfg));
+}
+
+/**
+ * The card for a setup. `owner` only matters for separate cards (each player gets their own).
+ * A re-rolled square shows the goal stored for it, so re-rolling one square never changes another.
+ */
+export function generateCard(cfg: Config, owner = '', rerolls: Rerolls = {}): Goal[] {
+  const seed = seedFor(cfg, owner);
+  const goals = baseSources(cfg, seed).map((s) => build(cfg, s, seed));
   if (cfg.free && cfg.size % 2 === 1) goals.splice((cfg.size * cfg.size - 1) / 2, 0, FREE);
 
-  const used = new Set(goals.map((g) => g.id));
+  const pool = goalPool(cfg);
   for (const index of Object.keys(rerolls).map(Number).sort((a, b) => a - b)) {
     if (!goals[index] || goals[index].id === 'free') continue;
-    for (let n = 1; n <= rerolls[index]; n++) {
-      const left = pool.filter((s) => !used.has(s.raw.id));
-      if (!left.length) break;
-      const next = pickOne(left, seeded(`${seed}:r:${index}:${n}`));
-      goals[index] = build(cfg, next, seed);
-      used.add(next.raw.id);
-    }
+    const source = pool.find((s) => s.raw.id === rerolls[index][rerolls[index].length - 1]);
+    if (source && !goals.some((g) => g.id === source.raw.id)) goals[index] = build(cfg, source, seed);
   }
   return goals;
+}
+
+/** A goal for a re-roll: one that isn't on the card and wasn't on it before. */
+export function rerollChoice(cfg: Config, owner: string, card: Goal[], rerolls: Rerolls, rnd: () => number = Math.random): string | null {
+  const seed = seedFor(cfg, owner);
+  const used = new Set([...card.map((g) => g.id), ...baseSources(cfg, seed).map((s) => s.raw.id), ...Object.values(rerolls).flat()]);
+  const left = goalPool(cfg).filter((s) => !used.has(s.raw.id));
+  return left.length ? pickOne(left, rnd).raw.id : null;
 }
 
 // ---- share link ----

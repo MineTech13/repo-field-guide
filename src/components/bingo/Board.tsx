@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { DEFAULT_WHO, GUESS_WHO } from '../../bingo/auto';
-import { MAX_PLAYERS, MODE_HELP, MODE_LABEL, goalPool, type Config, type Goal } from '../../bingo/card';
+import { MAX_PLAYERS, MODE_HELP, MODE_LABEL, rerollChoice, type Config, type Goal } from '../../bingo/card';
 import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel, setCount, toggleDone, toggleItem } from '../../bingo/progress';
 import { BROKER_NAME } from '../../bingo/sync';
 import { MONSTERS } from '../../data';
@@ -41,7 +41,6 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
   };
 
   // ---- who has won ----
-  const squares = cfg.size * cfg.size;
   let winner: string | null = null;
   if (cfg.mode === 'lockout') {
     const scores = players.map((p) => ({ p, n: p.done.filter((d, i) => d && card[i].id !== 'free').length })).sort((x, y) => y.n - x.n);
@@ -54,9 +53,13 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
     if (won.length) winner = cfg.mode === 'coop' ? 'BINGO! You did it together.' : won.some((p) => p.me) ? 'BINGO!' : `BINGO for ${won.map((p) => p.name).join(' and ')}.`;
   }
 
-  const rerollsUsed = Object.values(b.cardMarks).length ? Object.entries(b.cardMarks).reduce((a, [k, m]) => (k.startsWith('r:') ? a + (Number(m.v) || 0) : a), 0) : 0;
+  const rerollsUsed = Object.values(b.rerolls).reduce((a, ids) => a + ids.length, 0);
   const rerollsLeft = Math.max(0, cfg.rerolls - rerollsUsed);
-  const spare = goalPool(cfg).length > squares + rerollsUsed;
+  const reroll = (index: number) => {
+    const id = rerollChoice(cfg, saved.id, card, b.rerolls);
+    if (id) b.apply({ [key.reroll(index, (b.rerolls[index]?.length ?? 0) + 1)]: id }, `🎲 Re-rolled ${card[index].title}.`);
+  };
+  const spare = rerollChoice(cfg, saved.id, card, b.rerolls, () => 0) != null;
 
   return (
     <div class="bingo">
@@ -162,7 +165,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
               index={open}
               rerollsLeft={rerollsLeft}
               canReroll={rerollsLeft > 0 && spare}
-              onReroll={() => b.apply({ [key.reroll(open)]: (Number(b.cardMarks[key.reroll(open)]?.v) || 0) + 1 }, `🎲 Re-rolled ${card[open].title}.`)}
+              onReroll={() => reroll(open)}
             />
           )}
 

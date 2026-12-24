@@ -4,8 +4,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { applyAuto, DEFAULT_WHO, type AutoMemory } from '../../bingo/auto';
-import { generateCard, randomId, type Config, type Goal } from '../../bingo/card';
-import { completedLines, isDone, losable, lose, lossText, mergeMarks, owner, write, type Loss, type Marks, type Patch } from '../../bingo/progress';
+import { generateCard, randomId, type Config, type Goal, type Rerolls } from '../../bingo/card';
+import { completedLines, isDone, losable, lose, lossText, mergeMarks, owner, supersede, write, type Loss, type Marks, type Patch } from '../../bingo/progress';
 import { SyncRoom, type PlayerState, type SyncStatus } from '../../bingo/sync';
 import { useLive } from '../../live/store';
 
@@ -51,12 +51,15 @@ export function save(next: Saved) {
 
 const emptyCard = (code: string): CardSave => ({ code, marks: {}, memory: {}, others: {}, pending: 0, log: [] });
 
-export const rerollsOf = (marks: Marks): Record<number, number> =>
-  Object.fromEntries(
-    Object.entries(marks)
-      .filter(([k]) => k.startsWith('r:'))
-      .map(([k, m]) => [Number(k.slice(2)), Math.min(20, Number(m.v) || 0)]),
-  );
+export function rerollsOf(marks: Marks): Rerolls {
+  const out: Rerolls = {};
+  const found = Object.entries(marks)
+    .filter(([k, m]) => k.startsWith('r:') && typeof m.v === 'string')
+    .map(([k, m]) => ({ index: Number(k.split(':')[1]), n: Number(k.split(':')[2]), id: m.v as string }))
+    .sort((a, b) => a.index - b.index || a.n - b.n);
+  for (const r of found) (out[r.index] ??= []).push(r.id);
+  return out;
+}
 
 export interface Player extends PlayerState {
   me: boolean;
@@ -160,14 +163,18 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   const who = { ...DEFAULT_WHO, ...saved.who };
   useEffect(() => {
     if (!live) return;
-    const result = applyAuto(live, card, view, who, card$.memory, cfg.collect);
-    const changed = Object.keys(result.patch).length > 0;
+    const result = applyAuto(live, card, view, who, card$.memory, cfg);
+    const changed = Object.keys(result.patch).length + Object.keys(result.reset).length > 0;
+    const marksAfter = (own: Marks) => {
+      const cleared = supersede(own, view, result.reset);
+      return write(cleared, mergeMarks(view, cleared), result.patch);
+    };
     if (changed || JSON.stringify(result.memory) !== JSON.stringify(card$.memory))
       update((c) => ({
         ...c,
         memory: result.memory,
-        marks: changed ? write(c.marks, view, result.patch) : c.marks,
-        log: result.newLevel && cfg.oneLevel ? log(c, 'New level: unfinished one-level combos reset.') : c.log,
+        marks: changed ? marksAfter(c.marks) : c.marks,
+        log: Object.keys(result.reset).length ? log(c, 'New level: unfinished one-level combos reset.') : c.log,
       }));
     if (result.died) die();
   }, [live, code, JSON.stringify(who)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,12 +183,15 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
     room.current?.forget(id);
     update((c) => {
       const next = { ...c.others };
+      const gone = next[id];
       delete next[id];
-      return { ...c, others: next };
+      // Shared progress stays: in co-op all their ticks, on a shared card their re-rolls.
+      const keep = !gone || !sharedCard ? {} : cfg.mode === 'coop' ? gone.marks : Object.fromEntries(Object.entries(gone.marks).filter(([k]) => k.startsWith('r:')));
+      return { ...c, marks: mergeMarks(c.marks, keep), others: next };
     });
   };
 
-  return { card, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live };
+  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live };
 }
 
 export type Bingo = ReturnType<typeof useBingo>;

@@ -18,7 +18,8 @@ export const key = {
   item: (g: string, i: number) => `i:${g}:${i}`,
   count: (g: string) => `n:${g}`,
   spun: (g: string) => `s:${g}`,
-  reroll: (index: number) => `r:${index}`,
+  reroll: (index: number, n: number) => `r:${index}:${n}`,
+  level: 'lvl',
 };
 
 export function mergeMarks(...list: Marks[]): Marks {
@@ -31,6 +32,16 @@ export function mergeMarks(...list: Marks[]): Marks {
 export function write(own: Marks, view: Marks, patch: Patch, now = Date.now()): Marks {
   const next = { ...own };
   for (const [k, v] of Object.entries(patch)) next[k] = { v, t: Math.max(now, (view[k]?.t ?? 0) + 1) };
+  return next;
+}
+
+/**
+ * Stamp a patch just after what it replaces, not "now": anything newer (ticks another player
+ * made since) still wins. Used for automatic resets.
+ */
+export function supersede(own: Marks, view: Marks, patch: Patch): Marks {
+  const next = { ...own };
+  for (const [k, v] of Object.entries(patch)) next[k] = { v, t: (view[k]?.t ?? 0) + 1 };
   return next;
 }
 

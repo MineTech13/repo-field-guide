@@ -31,11 +31,14 @@ export function BingoPage({ code }: { code?: string }) {
   );
 }
 
+const PUBLIC_NOTE = 'Names and ticks go through a public server that others could read or overwrite, so use a nickname.';
+
 function NameField({ value, onInput }: { value: string; onInput: (v: string) => void }) {
   return (
     <label class="bingo-field">
       <span class="field-label">Your name</span>
       <input class="search" value={value} maxLength={24} placeholder="Shown to the others" onInput={(e) => onInput((e.target as HTMLInputElement).value)} />
+      <span class="muted small">{PUBLIC_NOTE}</span>
     </label>
   );
 }

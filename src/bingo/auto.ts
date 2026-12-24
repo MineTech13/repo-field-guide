@@ -5,8 +5,8 @@
  */
 import { matchMap, matchMonster } from '../live/apply';
 import type { GameStateV1 } from '../live/schema';
-import type { Goal } from './card';
-import { countOf, isDone, key, mergeMarks, resetForNewLevel, withParts, write, type Marks, type Patch } from './progress';
+import type { Config, Goal } from './card';
+import { countOf, isDone, key, mergeMarks, resetForNewLevel, supersede, withParts, write, type Marks, type Patch } from './progress';
 
 /**
  * Your nicknames → game monsters. Only the clear ones are filled in; the rest are picked
@@ -73,14 +73,26 @@ export interface AutoMemory {
 
 export interface AutoResult {
   patch: Patch;
+  /** Cleared by a new level; written with `supersede` so newer ticks survive. */
+  reset: Patch;
   memory: AutoMemory;
   newLevel: boolean;
   died: boolean;
 }
 
-export function applyAuto(live: GameStateV1, card: Goal[], view: Marks, who: Record<string, string>, memory: AutoMemory, collect: 'haul' | 'found' = 'haul'): AutoResult {
+const WHEEL_MAP: Record<string, string> = { arctic: 'mcjannek-station', manor: 'headman-manor', museum: 'museum-of-human-art', desert: 'sunstone-valley-resort', wizard: 'swiftbroom-academy' };
+
+export function applyAuto(
+  live: GameStateV1,
+  card: Goal[],
+  view: Marks,
+  who: Record<string, string>,
+  memory: AutoMemory,
+  { collect = 'haul', spin = true }: Partial<Pick<Config, 'collect' | 'spin'>> = {},
+): AutoResult {
   const next: AutoMemory = { ...memory };
   const patch: Patch = {};
+  const reset: Patch = {};
   let seen = view;
   const put = (p: Patch) => {
     Object.assign(patch, p);
@@ -90,19 +102,33 @@ export function applyAuto(live: GameStateV1, card: Goal[], view: Marks, who: Rec
   const dead = live.me?.dead === true;
   const died = live.phase === 'level' && dead && memory.dead === false; // only a death we watched happen
   next.dead = dead;
-  if (live.phase !== 'level') return { patch, memory: next, newLevel: false, died };
+  if (live.phase !== 'level') return { patch, reset, memory: next, newLevel: false, died };
 
   const level = `${live.levelsCompleted ?? '?'}|${live.map ?? '?'}`;
   const changed = level !== memory.level;
   const newLevel = changed && memory.level != null;
   next.level = level;
-  if (newLevel) put(resetForNewLevel(seen, card));
+  // Someone else may have moved the card to this level already: then their ticks stay.
+  if (newLevel && view[key.level]?.v !== level) {
+    Object.assign(reset, resetForNewLevel(seen, card));
+    seen = mergeMarks(seen, supersede({}, seen, reset));
+  }
+  if (seen[key.level]?.v !== level) put({ [key.level]: level });
 
   const met = new Set((live.seen ?? []).map(matchMonster).filter(Boolean));
   const found = (live.layout?.valuables ?? []).filter((v) => collect === 'found' || v.inHaul).map((v) => v.name);
 
   for (const g of card) {
     if (isDone(seen, g) || seen[key.done(g.id)]?.v === false) continue;
+    // Wheel squares: only once the wheel has been spun. "Tier 3 replacement" stays manual.
+    if (g.pick && (!spin || seen[key.spun(g.id)]?.v === true)) {
+      const hit =
+        (g.pickKind === 'monster' && !!who[g.pick] && met.has(who[g.pick])) ||
+        (g.pickKind === 'valuable' && found.some((f) => valuableMatches(g.pick!, f))) ||
+        (g.pickKind === 'map' && matchMap(live.map) === WHEEL_MAP[g.pick.toLowerCase()]);
+      if (hit) put({ [key.done(g.id)]: true });
+    }
+
     const ticks: Patch = {};
     (g.items ?? []).forEach((item, i) => {
       if (seen[key.item(g.id, i)]?.v != null) return;
@@ -121,9 +147,7 @@ export function applyAuto(live: GameStateV1, card: Goal[], view: Marks, who: Rec
     if (g.ordered && changed) {
       const order = g.items!.map((m) => m.toLowerCase());
       const map = matchMap(live.map) ?? '';
-      const isMap = (i: number) =>
-        !!map &&
-        ({ arctic: 'mcjannek-station', manor: 'headman-manor', museum: 'museum-of-human-art', desert: 'sunstone-valley-resort', wizard: 'swiftbroom-academy' } as Record<string, string>)[order[i]] === map;
+      const isMap = (i: number) => !!map && WHEEL_MAP[order[i]] === map;
       const sofar = g.items!.findIndex((_, i) => seen[key.item(g.id, i)]?.v !== true);
       if (sofar >= 0 && isMap(sofar)) put(withParts(seen, g, { [key.item(g.id, sofar)]: true }));
       else if (newLevel && sofar > 0) {
@@ -134,5 +158,5 @@ export function applyAuto(live: GameStateV1, card: Goal[], view: Marks, who: Rec
       }
     }
   }
-  return { patch, memory: next, newLevel, died };
+  return { patch, reset, memory: next, newLevel, died };
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import data from '../src/data/bingo.json';
 import { applyAuto, DEFAULT_WHO, valuableMatches } from '../src/bingo/auto';
-import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, type Goal } from '../src/bingo/card';
-import { completedLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
+import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Goal } from '../src/bingo/card';
+import { completedLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
 import { connectPacket, parsePlayer, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
 import type { GameStateV1 } from '../src/live/schema';
 import { MONSTERS } from '../src/data';
@@ -49,12 +49,19 @@ describe('card', () => {
     expect(neededGoals(c)).toBe(8);
   });
 
-  it('re-rolls one square to something not already on the card', () => {
-    const before = generateCard(cfg());
-    const after = generateCard(cfg(), '', { 3: 1 });
-    expect(after[3].id).not.toBe(before[3].id);
-    expect(before.map((g) => g.id)).not.toContain(after[3].id);
-    expect(after.filter((_, i) => i !== 3)).toEqual(before.filter((_, i) => i !== 3));
+  it('re-rolls one square without ever changing another', () => {
+    for (let n = 0; n < 60; n++) {
+      const c = cfg({ id: `seedseed${1000 + n}` });
+      const before = generateCard(c);
+      const first = rerollChoice(c, '', before, {}, seeded(`a${n}`))!;
+      const once = generateCard(c, '', { 7: [first] });
+      expect(once[7].id).toBe(first);
+      expect(before.map((g) => g.id)).not.toContain(first);
+      const second = rerollChoice(c, '', once, { 7: [first] }, seeded(`b${n}`))!;
+      const twice = generateCard(c, '', { 7: [first], 3: [second] });
+      expect(twice[3].id).toBe(second);
+      expect(twice.filter((_, i) => i !== 3)).toEqual(once.filter((_, i) => i !== 3));
+    }
   });
 
   it('can be limited to categories and to modpack combos', () => {
@@ -150,12 +157,12 @@ describe('auto-tick from the companion', () => {
     expect(r.patch[key.done('m')]).toBe(true);
     expect(r.patch[key.item('v', 0)]).toBe(true);
     expect(r.patch[key.item('v', 1)]).toBeUndefined();
-    expect(applyAuto(level({ layout } as never), [tech], {}, DEFAULT_WHO, {}, 'found').patch[key.item('v', 1)]).toBe(true);
+    expect(applyAuto(level({ layout } as never), [tech], {}, DEFAULT_WHO, {}, { collect: 'found' }).patch[key.item('v', 1)]).toBe(true);
   });
 
   it('never overrides what was unticked by hand or taken by a death', () => {
     const view: Marks = { [key.done('m')]: { v: false, t: 1 } };
-    expect(applyAuto(level(), [monsterGoal], view, DEFAULT_WHO, {}).patch).toEqual({});
+    expect(Object.keys(applyAuto(level(), [monsterGoal], view, DEFAULT_WHO, {}).patch)).toEqual([key.level]);
   });
 
   it('notices a death it watched happen, not one from before', () => {
@@ -163,6 +170,28 @@ describe('auto-tick from the companion', () => {
     expect(applyAuto(dead, [], {}, DEFAULT_WHO, {}).died).toBe(false);
     const alive = applyAuto(level(), [], {}, DEFAULT_WHO, {});
     expect(applyAuto(dead, [], {}, DEFAULT_WHO, alive.memory).died).toBe(true);
+  });
+
+  it('ticks a spun wheel square, not an unspun one', () => {
+    const hunter: Goal = { id: 'w', cat: 'wheel', title: 'Specific Monster', nick: 'Hunter', pick: 'Duck', pickKind: 'monster', singleLevel: false };
+    expect(applyAuto(level(), [hunter], {}, DEFAULT_WHO, {}).patch[key.done('w')]).toBeUndefined();
+    expect(applyAuto(level(), [hunter], { [key.spun('w')]: { v: true, t: 1 } }, DEFAULT_WHO, {}).patch[key.done('w')]).toBe(true);
+    const map: Goal = { ...hunter, pick: 'Manor', pickKind: 'map' };
+    expect(applyAuto(level(), [map], {}, DEFAULT_WHO, {}, { spin: false }).patch[key.done('w')]).toBe(true);
+  });
+
+  it('does not wipe ticks another player already made on the new level', () => {
+    const old: Marks = { [key.item('m', 0)]: { v: true, t: 100 } };
+    const memory = { level: '1|Headman Manor' };
+    const quiet = level({ seen: [] } as never);
+    const r = applyAuto(quiet, [monsterGoal], old, DEFAULT_WHO, memory);
+    expect(r.reset[key.item('m', 0)]).toBeNull();
+    // A tick made later by someone else beats this late reset.
+    const theirs: Marks = { [key.item('m', 0)]: { v: true, t: 500 } };
+    expect(mergeMarks(supersede({}, old, r.reset), theirs)[key.item('m', 0)].v).toBe(true);
+    // And if the card already moved to this level, nothing is reset at all.
+    const moved: Marks = { ...old, [key.level]: { v: '2|Headman Manor', t: 200 } };
+    expect(applyAuto(quiet, [monsterGoal], moved, DEFAULT_WHO, memory).reset).toEqual({});
   });
 
   it('knows the game’s names for the doc’s valuables', () => {
