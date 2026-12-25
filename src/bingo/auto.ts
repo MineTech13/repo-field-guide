@@ -154,7 +154,8 @@ export function applyAuto(
   if (seen[key.level]?.v !== level) put({ [key.level]: level });
 
   const met = sightings(live.seen ?? []);
-  const killed = sightings([...(live.seen ?? []).filter((e) => e.killed), ...(live.crewKilled ?? []).map((k) => ({ key: k }))]);
+  // What the whole team killed only counts through the host's feed (see fromFeed).
+  const killed = sightings((live.seen ?? []).filter((e) => e.killed));
   // In lockout, things the whole team gets at once would go to whoever's clock is ahead: claim those by hand.
   const personalOnly = mode === 'lockout';
   const found = personalOnly ? [] : (live.layout?.valuables ?? []).filter((v) => collect === 'found' || v.inHaul).map((v) => v.name);

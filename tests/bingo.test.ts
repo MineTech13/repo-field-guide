@@ -9,6 +9,7 @@ import { mergeSaved, type Saved } from '../src/components/bingo/useBingo';
 import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
 import { fromFeed, identify } from '../src/bingo/auto';
 import { cleanCustom, cleanRule, type Rule } from '../src/bingo/rules';
+import { mergeCustom } from '../src/bingo/library';
 import type { GameStateV1 } from '../src/live/schema';
 import { MONSTERS } from '../src/data';
 
@@ -362,6 +363,18 @@ describe('custom rules', () => {
     expect(live.haul).toMatchObject({ current: 30_000, extractionPointsCompleted: 2 });
     expect(live.surplusK).toBe(7);
     expect(live.seen).toEqual([{ key: 'ENEMY.REAPER', killed: true }]);
+  });
+});
+
+describe('importing rules', () => {
+  const rule = (title: string): Rule => ({ id: 'c-abcdefgh', cat: 'random', title, nick: '', type: 'tick' });
+
+  it('takes the newer version from an import, and keeps yours when saving from a card', () => {
+    const mine = { off: [], rules: [rule('Mine')] };
+    const theirs = { off: ['m-family-combo'], rules: [rule('Theirs')] };
+    expect(mergeCustom(mine, theirs, 'theirs').rules.map((r) => r.title)).toEqual(['Theirs']);
+    expect(mergeCustom(mine, theirs).rules.map((r) => r.title)).toEqual(['Mine']);
+    expect(mergeCustom(mine, theirs).off).toEqual(['m-family-combo']);
   });
 });
 

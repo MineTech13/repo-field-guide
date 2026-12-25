@@ -46,9 +46,10 @@ const withBingo = (s) => {
     s.host = true;
     if (s.phase === 'level') {
       const t = (Date.now() - start) / 1000;
+      if (t > 8) s.crewKilled = ['ENEMY.MOCK_MOD_01', 'Mock Modded Beast'];
       s.crew = [
         { name: 'You', isLocal: true, dead: false, seen: (s.seen ?? []).map((e) => e.key) },
-        { name: 'Alex', isLocal: false, dead: t > 40, seen: t > 5 ? ['ENEMY.DUCK', 'ENEMY.ELSA'] : [] },
+        { name: 'Alex', isLocal: false, dead: t > 40, seen: t > 5 ? ['ENEMY.DUCK', 'ENEMY.ELSA', 'ENEMY.MOCK_MOD_01', 'Mock Modded Beast'] : [] },
       ];
     }
   }

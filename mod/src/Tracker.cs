@@ -86,7 +86,7 @@ namespace RepoFieldGuide.Companion
                 }
 
                 if (host && parent.Spawned && enemy.HasOnScreen && enemy.OnScreen != null) TrackCrew(parent, enemy.OnScreen);
-                if (host && IsDead(enemy) && crewSeen.Values.Any(set => set.Contains(CrewKey(parent)))) crewKilled.Add(CrewKey(parent));
+                if (host && IsDead(enemy) && crewSeen.Values.Any(set => set.Overlaps(CrewKeys(parent)))) crewKilled.UnionWith(CrewKeys(parent));
 
                 if (encounters.TryGetValue(parent.GetInstanceID(), out var e))
                 {
@@ -97,22 +97,28 @@ namespace RepoFieldGuide.Companion
             }
         }
 
-        /// <summary>Modded monsters may have no localization key: their name does then.</summary>
-        private static string CrewKey(EnemyParent parent) => parent.enemyNameLocalized != null ? parent.enemyNameLocalized.name : parent.enemyName ?? "?";
+        /// <summary>
+        /// Both ways a card can name a monster: the game's key, and its display name, which is
+        /// all a modded one is known by in the rules editor.
+        /// </summary>
+        private static IEnumerable<string> CrewKeys(EnemyParent parent)
+        {
+            if (parent.enemyNameLocalized != null) yield return parent.enemyNameLocalized.name;
+            if (!string.IsNullOrEmpty(parent.enemyName)) yield return parent.enemyName;
+        }
 
         private static bool IsDead(Enemy enemy) => enemy.HasHealth && enemy.Health != null && (enemy.Health.dead || enemy.Health.healthCurrent <= 0);
 
         /// <summary>The game tells the host what is on each player's screen.</summary>
         private void TrackCrew(EnemyParent parent, EnemyOnScreen onScreen)
         {
-            var key = CrewKey(parent);
-            if (key == null || GameDirector.instance == null) return;
+            if (GameDirector.instance == null) return;
             foreach (var player in GameDirector.instance.PlayerList)
             {
                 if (player == null || player.isDisabled || !(player.isLocal ? onScreen.OnScreenLocal : onScreen.GetOnScreen(player))) continue;
                 var name = player.playerName ?? "?";
                 if (!crewSeen.TryGetValue(name, out var set)) crewSeen[name] = set = new HashSet<string>();
-                set.Add(key);
+                set.UnionWith(CrewKeys(parent));
             }
         }
 

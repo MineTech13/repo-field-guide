@@ -139,15 +139,20 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
   const custom_ = hasRules && useRules ? { off: library.off, rules: library.rules } : undefined;
   const [name, setName] = useState(saved.name);
   const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }));
-  const [custom, setCustom] = useState(false);
+  const [custom, setCustom] = useState(() => cfg.size !== cfg.rows || !SIZES.includes(cfg.size));
   const pool = goalPool({ ...cfg, custom: custom_ }).length;
   const enough = pool >= neededGoals(cfg);
   // The settings part is enough to name the card; custom rules follow after the dot.
   const resume = saved.last ? decodeConfig(saved.last.split('.')[0], saved.last.includes('.') ? 2 : 1) : null;
 
-  const start = async () => {
+  // Re-read, so rules edited since this page opened aren't written back over.
+  const remember = () => {
     const { v: _v, id: _id, custom: _rules, ...options } = cfg;
-    saveLibrary({ ...library, options });
+    saveLibrary({ ...loadLibrary(), options });
+  };
+
+  const start = async () => {
+    remember();
     const link = await encodeCard({ ...cfg, id: randomId(24), custom: custom_ });
     setSaved((s) => ({ ...s, name: name.trim() || 'Player' }));
     location.hash = `#/bingo/${link}`;
@@ -189,7 +194,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
             />
           )}
           <div>
-            <a class="btn" href="#/bingo/rules">
+            <a class="btn" href="#/bingo/rules" onClick={remember}>
               ✏️ Edit squares and rules
             </a>
           </div>

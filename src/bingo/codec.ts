@@ -122,7 +122,7 @@ export function cleanFeed(raw: unknown): Feed | null {
     haul: num(f.haul),
     extractions: num(f.extractions),
     surplus: num(f.surplus),
-    killed: Array.isArray(f.killed) ? f.killed.filter((k) => str(k, 60)).slice(0, 60) : undefined,
+    killed: Array.isArray(f.killed) ? f.killed.filter((k) => str(k, 60)).slice(0, 120) : undefined,
     at: f.at!,
     level: f.level!,
     map: str(f.map, 80) ? f.map : null,
@@ -130,6 +130,6 @@ export function cleanFeed(raw: unknown): Feed | null {
     crew: f.crew
       .filter((c) => str(c?.name, 64) && Array.isArray(c.seen))
       .slice(0, 8)
-      .map((c) => ({ name: c.name, seen: c.seen.filter((k) => str(k, 60)).slice(0, 60), dead: c.dead === true })),
+      .map((c) => ({ name: c.name, seen: c.seen.filter((k) => str(k, 60)).slice(0, 120), dead: c.dead === true })),
   };
 }

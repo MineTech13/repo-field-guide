@@ -6,7 +6,7 @@ import { useLive } from '../../live/store';
 
 const TYPES: [RuleType, string][] = [['tick', 'Tick by hand'], ['list', 'Checklist'], ['count', 'Counter'], ['wheel', 'Wheel']];
 const KINDS: [ListKind, string][] = [['monster', 'Monsters'], ['valuable', 'Valuables'], ['map', 'Maps'], ['text', 'Anything']];
-const AUTOS: ['' | Trigger, string][] = [['', 'By hand'], ['round', 'Round number'], ['haul', 'Haul (K)'], ['extractions', 'Extractions done'], ['surplus', 'Surplus (K)']];
+const AUTOS: ['' | Trigger, string][] = [['', 'By hand'], ['round', 'Round number'], ['haul', 'In the extraction (K)'], ['extractions', 'Extractions done'], ['surplus', 'Surplus (K)']];
 const UNIT: Partial<Record<Trigger, string>> = { round: 'round', haul: 'K', extractions: 'extractions', surplus: 'K' };
 
 /** Where a square goes when you don't say: with the built-ins it's most like. */
@@ -47,6 +47,8 @@ const value = (e: Event) => (e.target as HTMLInputElement).value;
 function Editor({ start, replaces, onSave, onCancel }: { start: Rule; replaces?: string; onSave: (r: Rule) => void; onCancel: () => void }) {
   const [r, setR] = useState<Rule>(start);
   const [item, setItem] = useState('');
+  // The raw text of the number fields, so they can be emptied while typing.
+  const [numbers, setNumbers] = useState<[string, string]>([String(start.range?.[0] ?? 1), String(start.range?.[1] ?? 1)]);
   // Once you pick a box yourself (or copy a square), changing the type no longer moves it.
   const [pinned, setPinned] = useState(!!replaces || start.cat !== category(start));
   const set = (patch: Partial<Rule>) =>
@@ -64,9 +66,8 @@ function Editor({ start, replaces, onSave, onCancel }: { start: Rule; replaces?:
     setItem('');
   };
   // What's typed but not yet added still counts.
-  const draft = { ...r, list: item.trim() && listed ? [...items, ...item.split(',')] : items, range: r.range ?? [1, 1] } as Rule;
+  const draft = { ...r, list: item.trim() && listed ? [...items, ...item.split(',')] : items, range: [Number(numbers[0]) || 1, Number(numbers[1]) || Number(numbers[0]) || 1] } as Rule;
   const ready = cleanRule(draft);
-  const range = r.range ?? [1, 1];
 
   return (
     <form
@@ -137,7 +138,12 @@ function Editor({ start, replaces, onSave, onCancel }: { start: Rule; replaces?:
             {(['From', 'To'] as const).map((label, n) => (
               <label class="bingo-field">
                 <span class="field-label">{label}</span>
-                <input class="search" type="number" min={1} max={LIMITS.number} value={range[n]} onInput={(e) => set({ range: (n ? [range[0], Number(value(e)) || 1] : [Number(value(e)) || 1, range[1]]) as [number, number] })} />
+                <input class="search" type="number" min={1} max={LIMITS.number} value={numbers[n]}
+                  onInput={(e) => {
+                    const text = value(e);
+                    setNumbers((old) => (n ? [old[0], text] : [text, old[1]]));
+                  }}
+                />
               </label>
             ))}
             <label class="bingo-field">
@@ -310,9 +316,10 @@ export function RulesPage() {
             onClick={async () => {
               try {
                 const more = await importText(code);
-                const next = mergeCustom(lib, more);
+                const next = mergeCustom(lib, more, 'theirs');
+                const changed = lib.rules.filter((r) => JSON.stringify(r) !== JSON.stringify(next.rules.find((x) => x.id === r.id))).length;
                 update(next);
-                setMessage(`Added ${next.rules.length - lib.rules.length} squares.`);
+                setMessage(`Added ${next.rules.length - lib.rules.length} squares, updated ${changed}.`);
               } catch (e) {
                 setMessage((e as Error).message);
               }
@@ -325,7 +332,7 @@ export function RulesPage() {
               class="btn"
               onClick={() =>
                 void loadFromGame(snap.port).then(
-                  (n) => setMessage(`Loaded ${n} names from your game.`),
+                  (n) => setMessage(`Loaded ${n.monsters} monsters, ${n.valuables} valuables and ${n.maps} maps.${n.monsters ? '' : ' Do this inside a level to get monsters too.'}`),
                   () => setMessage('Couldn’t load names. This needs companion 0.4.1 or newer.'),
                 )
               }

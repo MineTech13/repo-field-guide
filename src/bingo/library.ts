@@ -47,9 +47,14 @@ export function loadLibrary(): Library {
 
 export const saveLibrary = (library: Library) => write(STORE, library);
 
-/** Add rules from a card or an import. Yours are kept when both have the same id. */
-export function mergeCustom(library: Library, more: Custom): Library {
-  const { off, rules } = cleanCustom({ off: [...library.off, ...more.off], rules: [...library.rules, ...more.rules] });
+/**
+ * Add rules from a card or an import. When both have a square with the same id, an import
+ * brings the newer version, while saving from a card keeps yours (the card may be old).
+ */
+export function mergeCustom(library: Library, more: Custom, prefer: 'mine' | 'theirs' = 'mine'): Library {
+  const theirs = new Map(more.rules.map((r) => [r.id, r]));
+  const mine = library.rules.map((r) => (prefer === 'theirs' ? (theirs.get(r.id) ?? r) : r));
+  const { off, rules } = cleanCustom({ off: [...library.off, ...more.off], rules: [...mine, ...more.rules] });
   return { ...library, off, rules };
 }
 
@@ -115,13 +120,13 @@ export function suggestions(kind: ListKind): string[] {
 }
 
 /** Ask the companion (0.4.1+) for every monster, valuable and map installed, mods included. */
-export async function loadFromGame(port: number): Promise<number> {
+export async function loadFromGame(port: number): Promise<{ monsters: number; valuables: number; maps: number }> {
   const res = await fetch(`http://127.0.0.1:${port}/content`, { cache: 'no-store' });
   if (!res.ok) throw new Error('This needs companion 0.4.1 or newer.');
   const c = (await res.json()) as { monsters?: { name?: string }[]; valuables?: string[]; maps?: string[] };
   const found = { monsters: (c.monsters ?? []).map((m) => m.name ?? ''), valuables: c.valuables ?? [], maps: c.maps ?? [] };
   learnNames(found);
-  return found.monsters.length + found.valuables.length + found.maps.length;
+  return { monsters: found.monsters.length, valuables: found.valuables.length, maps: found.maps.length };
 }
 
 // Note names as the game shows them, on whichever page is open.
