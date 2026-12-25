@@ -1,8 +1,9 @@
 /**
  * Auto-tracking from the optional companion mod: monsters you've met, valuables in the
- * extraction (or just discovered), the round number, the map order and your deaths. It only ever fills empty
- * marks, so anything ticked or unticked by hand stays as you set it.
+ * extraction (or just discovered), maps, the round, haul, extractions, surplus and your deaths. It only ever
+ * fills empty marks or raises a count to what it sees, so unticking by hand stays.
  */
+import { MONSTERS } from '../data';
 import { matchMap, matchMonster } from '../live/apply';
 import type { Feed } from './codec';
 import type { GameStateV1 } from '../live/schema';
@@ -74,6 +75,34 @@ export function valuableMatches(wanted: string, seen: string): boolean {
   return a === b || (GAME_NAME[a] ?? []).includes(b);
 }
 
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The game monster a name on a card means: your "Who's who" first, then any name or callout of it. */
+export function monsterId(item: string, who: Record<string, string>): string | null {
+  if (who[item]) return who[item];
+  const n = norm(item);
+  return MONSTERS.find((m) => [m.name, ...m.aliases, ...m.nicknames].some((a) => norm(a) === n))?.id ?? null;
+}
+
+/** Ids of the monsters in a list, plus their raw names so modded ones can match too. */
+function sightings(list: NonNullable<GameStateV1['seen']>): Set<string> {
+  const out = new Set<string>();
+  for (const e of list) {
+    const id = matchMonster(e);
+    if (id) out.add(id);
+    if (e.name) out.add(`name:${norm(e.name)}`);
+    if (e.key) out.add(`name:${norm(e.key.replace(/^ENEMY\./, ''))}`);
+  }
+  return out;
+}
+
+/** Is the level you're in the map a card means? Works for modded maps by name. */
+function sameMap(wanted: string, level: string | null | undefined): boolean {
+  if (!level) return false;
+  const id = WHEEL_MAP[wanted.toLowerCase()] ?? matchMap(wanted);
+  return id ? matchMap(level) === id : norm(wanted) === norm(level);
+}
+
 export interface AutoMemory {
   /** "<levelsCompleted>|<map>" of the level last seen. */
   level?: string;
@@ -124,26 +153,40 @@ export function applyAuto(
   }
   if (seen[key.level]?.v !== level) put({ [key.level]: level });
 
-  const met = new Set((live.seen ?? []).map(matchMonster).filter(Boolean));
+  const met = sightings(live.seen ?? []);
+  const killed = sightings([...(live.seen ?? []).filter((e) => e.killed), ...(live.crewKilled ?? []).map((k) => ({ key: k }))]);
   // In lockout, things the whole team gets at once would go to whoever's clock is ahead: claim those by hand.
   const personalOnly = mode === 'lockout';
   const found = personalOnly ? [] : (live.layout?.valuables ?? []).filter((v) => collect === 'found' || v.inHaul).map((v) => v.name);
 
   for (const g of card) {
     if (isDone(seen, g) || seen[key.done(g.id)]?.v === false) continue;
+    const has = (name: string) => {
+      const set = g.kill ? killed : met;
+      const id = monsterId(name, who);
+      return set.has(id ?? `name:${norm(name)}`);
+    };
+    // Killing is something the whole team does at once.
+    const monster = (name: string) => !(personalOnly && g.kill) && has(name);
+    if (died && g.auto === 'died') put({ [key.done(g.id)]: true });
     // Wheel squares. "Tier 3 replacement" has nothing to match, so it stays manual.
     if (g.pick) {
       const hit =
-        (g.pickKind === 'monster' && !!who[g.pick] && met.has(who[g.pick])) ||
+        (g.pickKind === 'monster' && monster(g.pick)) ||
         (g.pickKind === 'valuable' && found.some((f) => valuableMatches(g.pick!, f))) ||
-        (!personalOnly && g.pickKind === 'map' && matchMap(live.map) === WHEEL_MAP[g.pick.toLowerCase()]);
+        (!personalOnly && g.pickKind === 'map' && sameMap(g.pick, live.map));
       if (hit) put({ [key.done(g.id)]: true });
     }
 
     const ticks: Patch = {};
     (g.items ?? []).forEach((item, i) => {
       if (seen[key.item(g.id, i)]?.v != null) return;
-      const hit = g.itemKind === 'monster' ? !!who[item] && met.has(who[item]) : g.itemKind === 'valuable' && found.some((f) => valuableMatches(item, f));
+      const hit =
+        g.itemKind === 'monster'
+          ? monster(item)
+          : g.itemKind === 'valuable'
+            ? found.some((f) => valuableMatches(item, f))
+            : g.itemKind === 'map' && !g.ordered && !personalOnly && sameMap(item, live.map);
       if (hit) ticks[key.item(g.id, i)] = true;
     });
     if (Object.keys(ticks).length) put(withParts(seen, g, ticks));
@@ -154,11 +197,15 @@ export function applyAuto(
       if (round > countOf(seen, g)) put(withParts(seen, g, { [key.count(g.id)]: round }));
     }
 
+    // Other counters only ever go up to what the game shows. Haul is in thousands.
+    if (!personalOnly && g.target != null) {
+      const now = g.auto === 'haul' ? (live.haul?.current == null ? undefined : Math.floor(live.haul.current / 1000)) : g.auto === 'extractions' ? live.haul?.extractionPointsCompleted : g.auto === 'surplus' ? live.surplusK : undefined;
+      if (typeof now === 'number' && now > countOf(seen, g)) put(withParts(seen, g, { [key.count(g.id)]: Math.min(999, now) }));
+    }
+
     // "All maps one after another": each new level either continues the order or starts over.
     if (!personalOnly && g.ordered && changed) {
-      const order = g.items!.map((m) => m.toLowerCase());
-      const map = matchMap(live.map) ?? '';
-      const isMap = (i: number) => !!map && WHEEL_MAP[order[i]] === map;
+      const isMap = (i: number) => sameMap(g.items![i] ?? '', live.map);
       const sofar = g.items!.findIndex((_, i) => seen[key.item(g.id, i)]?.v !== true);
       if (sofar >= 0 && isMap(sofar)) put(withParts(seen, g, { [key.item(g.id, sofar)]: true }));
       else if (newLevel && sofar > 0) {
@@ -179,13 +226,16 @@ export function applyAuto(
 export function fromFeed(feed: Feed, identity: string | null, everyone: boolean): GameStateV1 {
   const mine = feed.crew.find((c) => c.name === identity);
   const seen = everyone ? [...new Set(feed.crew.flatMap((c) => c.seen))] : (mine?.seen ?? []);
+  const killed = new Set(feed.killed);
   return {
     v: 1,
     phase: 'level',
     levelsCompleted: feed.level,
     map: feed.map ?? undefined,
+    haul: feed.haul == null ? undefined : { current: feed.haul, goal: 0, extractionPoints: 0, extractionPointsCompleted: feed.extractions ?? 0 },
+    surplusK: feed.surplus,
     me: mine ? { dead: mine.dead } : undefined,
-    seen: seen.map((key) => ({ key })),
+    seen: seen.map((key) => (killed.has(key) ? { key, killed: true } : { key })),
     layout: { valuables: feed.valuables.map((v) => ({ ...v, value: 0, at: [0, 0, 0] })) },
   } as GameStateV1;
 }

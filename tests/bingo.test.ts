@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import data from '../src/data/bingo.json';
 import { applyAuto, DEFAULT_WHO, valuableMatches } from '../src/bingo/auto';
-import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Config, type Goal } from '../src/bingo/card';
+import { CATEGORIES, builtInGoals, decodeCard, decodeConfig, defaultConfig, encodeCard, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Config, type Goal } from '../src/bingo/card';
 import { completedLines, winningLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
 import { connectPacket, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
 import { Hub, type Peer } from '../src/bingo/hub';
 import { mergeSaved, type Saved } from '../src/components/bingo/useBingo';
 import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
 import { fromFeed, identify } from '../src/bingo/auto';
+import { cleanCustom, cleanRule, type Rule } from '../src/bingo/rules';
 import type { GameStateV1 } from '../src/live/schema';
 import { MONSTERS } from '../src/data';
 
@@ -292,6 +293,75 @@ describe('saved players', () => {
     await from(300);
     expect(got.map((p) => p?.n)).toEqual([300]);
     hub.close();
+  });
+});
+
+describe('custom rules', () => {
+  const rule = (patch: Partial<Rule>): Rule => ({ id: 'c-abcdefgh', cat: 'monster', title: 'Mine 🎯 “quoted”', nick: 'M', type: 'list', kind: 'monster', list: ['Machete Lady', 'Modded Beast'], ...patch });
+  const only = (r: Rule, off: string[]) => cfg({ cats: [r.cat], size: 2, rows: 2, pack: false, custom: { off, rules: [r] } });
+
+  it('travels in the link, emoji and all, and gives the same card to someone without the rules', async () => {
+    const c = cfg({ size: 3, rows: 3, custom: { off: ['m-family-combo'], rules: [rule({})] } });
+    const code = await encodeCard(c);
+    expect(code).toContain('.');
+    const read = (await decodeCard(code))!;
+    expect(read.custom).toEqual(c.custom);
+    expect(generateCard(read)).toEqual(generateCard(c));
+    expect(decodeConfig(code)).toBeNull();
+    expect(await decodeCard(encodeConfig(cfg({})))).toEqual(cfg({}));
+    expect(await decodeCard('junk.junk')).toBeNull();
+  });
+
+  it('puts your squares in the pool and takes switched-off ones out', () => {
+    const c = cfg({ cats: ['monster'], pack: false, custom: { off: ['m-family-combo'], rules: [rule({})] } });
+    const ids = goalPool(c).map((s) => s.raw.id);
+    expect(ids).toContain('c-abcdefgh');
+    expect(ids).not.toContain('m-family-combo');
+  });
+
+  it('refuses rules that cannot work', () => {
+    expect(cleanRule(rule({ id: 'm-family-combo' }))).toBeNull();
+    expect(cleanRule(rule({ list: [] }))).toBeNull();
+    expect(cleanRule(rule({ title: '  ' }))).toBeNull();
+    expect(cleanRule(rule({ type: 'count', range: [9, 2] }))!.range).toEqual([2, 9]);
+    expect(cleanCustom({ rules: [rule({}), rule({})], off: ['../x'] })).toMatchObject({ off: [] });
+    expect(cleanCustom({ rules: [rule({}), rule({})] }).rules).toHaveLength(1);
+  });
+
+  // Every built-in of that kind switched off, so the card holds just this rule.
+  const goalOf = (r: Rule) => generateCard(only(r, builtInGoals()[r.cat].map((g) => g.id)))[0];
+  const level = (over: object = {}) => ({ v: 1, phase: 'level', levelsCompleted: 2, map: 'Headman Manor', me: { dead: false }, seen: [], ...over }) as GameStateV1;
+
+  it('ticks callouts and modded monsters by name, and only kills when asked', () => {
+    const seen = [{ key: 'ENEMY.REAPER', name: 'Reaper' }, { key: 'MOD.BEAST', name: 'Modded Beast' }];
+    const g = goalOf(rule({}));
+    const patch = applyAuto(level({ seen }), [g], {}, DEFAULT_WHO, {}).patch;
+    expect(patch[key.item(g.id, 0)]).toBe(true);
+    expect(patch[key.item(g.id, 1)]).toBe(true);
+    const kill = goalOf(rule({ kill: true }));
+    expect(applyAuto(level({ seen }), [kill], {}, DEFAULT_WHO, {}).patch[key.item(kill.id, 0)]).toBeUndefined();
+    expect(applyAuto(level({ seen: [{ ...seen[0], killed: true }] }), [kill], {}, DEFAULT_WHO, {}).patch[key.item(kill.id, 0)]).toBe(true);
+  });
+
+  it('matches modded maps by name, and reads counters and deaths', () => {
+    const maps = goalOf(rule({ cat: 'random', kind: 'map', list: ['Backrooms'] }));
+    expect(applyAuto(level({ map: 'Backrooms' }), [maps], {}, DEFAULT_WHO, {}).patch[key.done(maps.id)]).toBe(true);
+    const haul = goalOf(rule({ cat: 'random', type: 'count', range: [20, 20], auto: 'haul' }));
+    const at = (current: number) => level({ haul: { current, goal: 0, extractionPoints: 1, extractionPointsCompleted: 0 } });
+    expect(applyAuto(at(12_500), [haul], {}, DEFAULT_WHO, {}).patch[key.count(haul.id)]).toBe(12);
+    expect(applyAuto(at(21_000), [haul], {}, DEFAULT_WHO, {}).patch[key.done(haul.id)]).toBe(true);
+    expect(applyAuto(at(21_000), [haul], {}, DEFAULT_WHO, {}, { mode: 'lockout' }).patch[key.done(haul.id)]).toBeUndefined();
+    const die = goalOf(rule({ cat: 'random', type: 'tick', auto: 'died' }));
+    expect(applyAuto(level({ me: { dead: true } }), [die], {}, DEFAULT_WHO, { dead: false }).patch[key.done(die.id)]).toBe(true);
+    expect(losable({ [key.done(die.id)]: { v: true, t: 1 } }, [die])).toEqual([]);
+  });
+
+  it('carries the new triggers through the host feed', () => {
+    const feed = clean({ from: 'abcd', n: 1, feed: { at: 1, level: 0, map: null, valuables: [], haul: 30_000, extractions: 2, surplus: 7, killed: ['ENEMY.REAPER'], crew: [{ name: 'A', seen: ['ENEMY.REAPER'], dead: false }] } })!.feed!;
+    const live = fromFeed(feed, 'A', false);
+    expect(live.haul).toMatchObject({ current: 30_000, extractionPointsCompleted: 2 });
+    expect(live.surplusK).toBe(7);
+    expect(live.seen).toEqual([{ key: 'ENEMY.REAPER', killed: true }]);
   });
 });
 

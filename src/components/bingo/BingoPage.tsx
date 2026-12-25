@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CATEGORIES, CAT_LABEL, decodeConfig, defaultConfig, encodeConfig, goalPool, MAX_PLAYERS, MAX_SIDE, MIN_SIDE, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
+import { CATEGORIES, CAT_LABEL, decodeCard, decodeConfig, defaultConfig, encodeCard, encodeConfig, goalPool, MAX_PLAYERS, MAX_SIDE, MIN_SIDE, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
+import { loadLibrary, saveLibrary } from '../../bingo/library';
+import { isEmpty } from '../../bingo/rules';
 import { useLive } from '../../live/store';
+import { RulesPage } from './RulesPage';
 import { CompanionPanel } from '../round/CompanionPanel';
 import { Board } from './Board';
 import { loadSaved, mergeSaved, save, STORE, type Saved } from './useBingo';
@@ -22,9 +25,17 @@ export function BingoPage({ code }: { code?: string }) {
     addEventListener('storage', other);
     return () => removeEventListener('storage', other);
   }, []);
-  const cfg = code ? decodeConfig(code) : null;
+  // A link with custom rules is compressed, so it takes a moment to open.
+  const packed = !!code?.includes('.');
+  const [opened, setOpened] = useState<{ code: string; cfg: Config | null } | null>(null);
+  useEffect(() => {
+    if (code && packed) void decodeCard(code).then((cfg) => setOpened({ code, cfg }));
+  }, [code, packed]);
+  const cfg = !code ? null : !packed ? decodeConfig(code) : opened?.code === code ? opened.cfg : undefined;
   const snap = useLive();
 
+  if (code === 'rules') return <RulesPage />;
+  if (cfg === undefined) return <p class="panel">Opening the card…</p>;
   if (code && !cfg) return <p class="panel">That card link doesn’t work. <a href="#/bingo">Make a new card</a>.</p>;
   if (!cfg || !code) return <Setup saved={saved} setSaved={setSaved} />;
   if (!saved.name) return <Join cfg={cfg} setSaved={setSaved} />;
@@ -117,17 +128,29 @@ function Side({ label, value, onChange }: { label: string; value: number; onChan
 }
 
 function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) => Saved) => void }) {
-  const [cfg, setCfg] = useState<Config>(() => defaultConfig(randomId(24)));
+  const [library] = useState(loadLibrary);
+  // Start from the settings of your last card.
+  const [cfg, setCfg] = useState<Config>(() => {
+    const id = randomId(24);
+    return decodeConfig(encodeConfig({ ...defaultConfig(id), ...library.options, v: 1, id })) ?? defaultConfig(id);
+  });
+  const hasRules = !isEmpty(library);
+  const [useRules, setUseRules] = useState(true);
+  const custom_ = hasRules && useRules ? { off: library.off, rules: library.rules } : undefined;
   const [name, setName] = useState(saved.name);
   const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }));
   const [custom, setCustom] = useState(false);
-  const pool = goalPool(cfg).length;
+  const pool = goalPool({ ...cfg, custom: custom_ }).length;
   const enough = pool >= neededGoals(cfg);
-  const resume = saved.last ? decodeConfig(saved.last) : null;
+  // The settings part is enough to name the card; custom rules follow after the dot.
+  const resume = saved.last ? decodeConfig(saved.last.split('.')[0], saved.last.includes('.') ? 2 : 1) : null;
 
-  const start = () => {
+  const start = async () => {
+    const { v: _v, id: _id, custom: _rules, ...options } = cfg;
+    saveLibrary({ ...library, options });
+    const link = await encodeCard({ ...cfg, id: randomId(24), custom: custom_ });
     setSaved((s) => ({ ...s, name: name.trim() || 'Player' }));
-    location.hash = `#/bingo/${encodeConfig({ ...cfg, id: randomId(24) })}`;
+    location.hash = `#/bingo/${link}`;
   };
 
   return (
@@ -153,6 +176,22 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
                 <span>{MODE_HELP[m]}</span>
               </button>
             ))}
+          </div>
+        </div>
+
+        <div class="bingo-field">
+          <span class="field-label">Card rules</span>
+          {hasRules && (
+            <Toggle
+              label={`Use my rules (${library.rules.length} of my own, ${library.off.length} built-in switched off)`}
+              checked={useRules}
+              onChange={setUseRules}
+            />
+          )}
+          <div>
+            <a class="btn" href="#/bingo/rules">
+              ✏️ Edit squares and rules
+            </a>
           </div>
         </div>
 
@@ -206,7 +245,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
             Those categories have {pool} goals, but this card needs {neededGoals(cfg)}. Add a category or pick a smaller card.
           </p>
         )}
-        <button class="btn primary" disabled={!enough} onClick={start}>
+        <button class="btn primary" disabled={!enough} onClick={() => void start()}>
           Make the card
         </button>
       </section>

@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { MAX_PLAYERS, MODE_HELP, MODE_LABEL, rerollChoice, type Config, type Goal } from '../../bingo/card';
+import { monsterId } from '../../bingo/auto';
+import { loadLibrary, mergeCustom, saveLibrary } from '../../bingo/library';
 import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel, setCount, toggleDone, toggleItem, type Marks } from '../../bingo/progress';
 import { BROKER_NAME } from '../../bingo/sync';
 import bingoData from '../../data/bingo.json';
@@ -27,6 +29,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
   const b = useBingo(cfg, code, saved, setSaved);
   const [open, setOpen] = useState<number | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
   const [copied, setCopied] = useState(false);
   const [who, setWho] = useState(false);
   const { mine, players, card } = b;
@@ -115,6 +118,22 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
           </a>
         </div>
       </header>
+
+      {cfg.custom && (
+        <p class="muted small bingo-custom-note">
+          This card uses custom rules.{' '}
+          <button
+            class="btn"
+            disabled={kept}
+            onClick={() => {
+              saveLibrary(mergeCustom(loadLibrary(), cfg.custom!));
+              setKept(true);
+            }}
+          >
+            {kept ? 'Saved to your rules' : 'Save these rules to edit'}
+          </button>
+        </p>
+      )}
 
       {winner && (
         <div class="bingo-win" role="status">
@@ -307,8 +326,7 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
                 <input type="checkbox" checked={itemTicked(b.view, g, i)} disabled={!!taken} onChange={() => b.apply(toggleItem(b.view, g, i))} />
                 <span>
                   {item}
-                  {g.itemKind === 'monster' && monsterName(b.who[item]) && monsterName(b.who[item]) !== item && <span class="muted small"> · {monsterName(b.who[item])}</span>}
-                  {g.itemKind === 'monster' && !b.who[item] && <span class="muted small"> · not set in Who’s who</span>}
+                  {g.itemKind === 'monster' && <MonsterNote name={item} who={b.who} />}
                 </span>
               </label>
             </li>
@@ -354,6 +372,13 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
   );
 }
 
+/** Which monster a name on the card stands for, if it isn't obvious. */
+function MonsterNote({ name, who }: { name: string; who: Record<string, string> }) {
+  const found = monsterName(monsterId(name, who) ?? undefined);
+  if (found === name) return null;
+  return <span class="muted small"> · {found ?? 'matched by its in-game name'}</span>;
+}
+
 /** Every monster nickname used on the cards. */
 const NICKNAMES = [...new Set([...bingoData.monsterCombos.flatMap((g) => g.items), ...bingoData.wheel.flatMap((g) => (g.hint === 'monster' ? g.pool : []))])].sort();
 
@@ -368,7 +393,7 @@ function WhosWho({ b, setSaved }: { b: Bingo; setSaved: (fn: (s: Saved) => Saved
         {NICKNAMES.map((nick) => (
           <label>
             <span>{nick}</span>
-            <select value={b.who[nick] ?? ''} onChange={(e) => set(nick, (e.target as HTMLSelectElement).value)}>
+            <select value={monsterId(nick, b.who) ?? ''} onChange={(e) => set(nick, (e.target as HTMLSelectElement).value)}>
               <option value="">not set</option>
               {MONSTERS.map((m) => (
                 <option value={m.id}>{m.name}</option>

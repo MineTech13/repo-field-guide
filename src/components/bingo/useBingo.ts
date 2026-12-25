@@ -155,6 +155,10 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
           map: live.map ?? null,
           valuables: (live.layout?.valuables ?? []).map((v) => ({ name: v.name, inHaul: v.inHaul === true })),
           crew: live.crew.map((c) => ({ name: c.name, seen: c.seen, dead: c.dead === true })),
+          haul: live.haul?.current,
+          extractions: live.haul?.extractionPointsCompleted,
+          surplus: live.surplusK,
+          killed: [...new Set([...(live.crewKilled ?? []), ...(live.seen ?? []).filter((e) => e.killed && e.key).map((e) => e.key!)])],
         }
       : null;
   // Re-stamped now and then even if nothing changes, so it never looks left over.

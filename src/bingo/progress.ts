@@ -108,7 +108,8 @@ export type Loss = { goal: Goal; kind: 'square' | 'tick' | 'count'; item?: numbe
 
 /** What a death can take: completed squares; only if there are none, single ticks. */
 export function losable(view: Marks, card: Goal[]): Loss[] {
-  const real = card.filter((g) => g.id !== 'free');
+  // A "you died" square can't be what a death takes away.
+  const real = card.filter((g) => g.id !== 'free' && g.auto !== 'died');
   const squares: Loss[] = real.filter((g) => isDone(view, g)).map((goal) => ({ goal, kind: 'square' }));
   if (squares.length) return squares;
   return real.flatMap((goal): Loss[] => [

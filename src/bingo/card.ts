@@ -4,6 +4,7 @@
  * same card without any server.
  */
 import data from '../data/bingo.json';
+import { cleanCustom, isEmpty, pack, unpack, type Custom, type Rule, type Trigger } from './rules';
 
 export type Mode = 'coop' | 'race' | 'lockout' | 'separate' | 'solo';
 export type Category = 'monster' | 'valuable' | 'modded' | 'wheel' | 'random';
@@ -39,6 +40,8 @@ export interface Config {
   peek: boolean;
   /** Auto-tick from each player's own companion mod, or from what the host's mod saw. */
   feed: 'own' | 'host';
+  /** Your own squares and switched-off built-ins, as they were when the card was made. */
+  custom?: Custom;
 }
 
 export interface Goal {
@@ -52,7 +55,9 @@ export interface Goal {
   ordered?: boolean;
   target?: number;
   unit?: string;
-  auto?: 'round';
+  auto?: Trigger;
+  /** Monsters count when killed, not just seen. */
+  kill?: boolean;
   /** Rolled wheel / gambit result. */
   pick?: string;
   /** What it was rolled from, for the spin animation. */
@@ -141,7 +146,7 @@ function rollTarget([lo, hi]: number[], diff: Difficulty, rnd: () => number): nu
 
 // ---- goals ----
 
-interface RawGoal {
+export interface RawGoal {
   id: string;
   name: string;
   nick: string;
@@ -159,21 +164,33 @@ interface RawGoal {
   ordered?: boolean;
 }
 
+
 interface Source {
   cat: Category;
   raw: RawGoal;
+  rule?: Rule;
 }
 
+const BUILT_IN = data as unknown as { monsterCombos: RawGoal[]; valuableCombos: RawGoal[]; moddedCombos: RawGoal[]; wheel: RawGoal[]; random: RawGoal[] };
+
+/** Every built-in goal by category, whatever the card's settings. */
+export const builtInGoals = (): Record<Category, RawGoal[]> => ({
+  monster: BUILT_IN.monsterCombos,
+  valuable: BUILT_IN.valuableCombos,
+  modded: BUILT_IN.moddedCombos,
+  wheel: BUILT_IN.wheel,
+  random: BUILT_IN.random,
+});
+
 export function goalPool(cfg: Config): Source[] {
-  const d = data as unknown as { monsterCombos: RawGoal[]; valuableCombos: RawGoal[]; moddedCombos: RawGoal[]; wheel: RawGoal[]; random: RawGoal[] };
-  const lists: Record<Category, RawGoal[]> = {
-    monster: cfg.pack ? d.monsterCombos.filter((g) => g.modpack) : d.monsterCombos,
-    valuable: d.valuableCombos,
-    modded: d.moddedCombos,
-    wheel: d.wheel,
-    random: d.random,
-  };
-  return CATEGORIES.filter((c) => cfg.cats.includes(c)).flatMap((cat) => lists[cat].map((raw) => ({ cat, raw })));
+  const lists = builtInGoals();
+  if (cfg.pack) lists.monster = lists.monster.filter((g) => g.modpack);
+  const off = new Set(cfg.custom?.off);
+  return CATEGORIES.filter((c) => cfg.cats.includes(c)).flatMap((cat) => [
+    ...lists[cat].filter((raw) => !off.has(raw.id)).map((raw): Source => ({ cat, raw })),
+    // Your own are always in, whatever the modpack filter says.
+    ...(cfg.custom?.rules ?? []).filter((r) => r.cat === cat).map((rule): Source => ({ cat, raw: { id: rule.id, name: rule.title, nick: rule.nick }, rule })),
+  ]);
 }
 
 /** Squares the card needs from the pool. */
@@ -181,8 +198,30 @@ export const neededGoals = (cfg: Config) => cfg.size * cfg.rows - (hasFree(cfg) 
 
 export const hasFree = (cfg: Config) => cfg.free && cfg.size % 2 === 1 && cfg.rows % 2 === 1;
 
-function build(cfg: Config, { cat, raw }: Source, seed: string): Goal {
+/** A square from one of your own rules. */
+function buildCustom(cfg: Config, rule: Rule, rnd: () => number): Goal {
+  const g: Goal = { id: rule.id, cat: rule.cat, title: rule.title, nick: rule.nick, singleLevel: cfg.oneLevel && !!rule.oneLevel };
+  if (rule.note) g.note = rule.note;
+  if (rule.type === 'list') {
+    g.items = rule.list;
+    if (rule.kind !== 'text') g.itemKind = rule.kind as Goal['itemKind'];
+    g.ordered = rule.ordered;
+  } else if (rule.type === 'wheel') {
+    g.pool = rule.list!;
+    g.pick = pickOne(g.pool, rnd);
+    if (rule.kind !== 'text') g.pickKind = rule.kind as Goal['pickKind'];
+  } else if (rule.type === 'count') {
+    g.target = rollTarget(rule.range!, cfg.diff, rnd);
+    g.unit = rule.unit;
+  }
+  if (rule.kill) g.kill = true;
+  if (rule.auto) g.auto = rule.auto;
+  return g;
+}
+
+function build(cfg: Config, { cat, raw, rule }: Source, seed: string): Goal {
   const rnd = seeded(`${seed}:${raw.id}`);
+  if (rule) return buildCustom(cfg, rule, rnd);
   const g: Goal = { id: raw.id, cat, title: raw.name, nick: raw.nick, singleLevel: false };
   if (raw.maps?.length) g.maps = raw.maps;
   if (raw.note) g.note = raw.note;
@@ -261,14 +300,33 @@ export function rerollChoice(cfg: Config, owner: string, card: Goal[], rerolls: 
 
 // ---- share link ----
 
-export function encodeConfig(cfg: Config): string {
-  return btoa(JSON.stringify(cfg)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** The settings part of a link. Custom rules are added by `encodeCard`. */
+export function encodeConfig(cfg: Config, version: 1 | 2 = 1): string {
+  const { custom: _rules, ...settings } = cfg;
+  return btoa(JSON.stringify({ ...settings, v: version })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function decodeConfig(code: string): Config | null {
+/** A card's link code. With custom rules it's "settings.rules", marked version 2. */
+export async function encodeCard(cfg: Config): Promise<string> {
+  return cfg.custom && !isEmpty(cfg.custom) ? `${encodeConfig(cfg, 2)}.${await pack(cfg.custom)}` : encodeConfig(cfg);
+}
+
+export async function decodeCard(code: string): Promise<Config | null> {
+  const [head, rules, ...rest] = code.split('.');
+  if (rules === undefined) return decodeConfig(head);
+  const cfg = decodeConfig(head, 2);
+  if (!cfg || rest.length) return null;
   try {
-    const raw = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))) as Partial<Config>;
-    if (raw.v !== 1 || typeof raw.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(raw.id)) return null;
+    return { ...cfg, custom: cleanCustom(await unpack(rules)) };
+  } catch {
+    return null;
+  }
+}
+
+export function decodeConfig(code: string, version: 1 | 2 = 1): Config | null {
+  try {
+    const raw = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))) as Omit<Partial<Config>, 'v'> & { v?: number };
+    if (raw.v !== version || typeof raw.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(raw.id)) return null;
     const d = defaultConfig(raw.id);
     const one = <T>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
     const cats = Array.isArray(raw.cats) ? CATEGORIES.filter((c) => raw.cats!.includes(c)) : d.cats;

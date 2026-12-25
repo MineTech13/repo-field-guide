@@ -23,6 +23,8 @@ export interface GameStateV1 {
   bingo?: LiveBingo;
   /** You are hosting. */
   host?: boolean;
+  /** Host only (companion 0.4.1+): monster keys killed this level. */
+  crewKilled?: string[];
   /** Host only, in a level: what each player had on screen (for bingo). */
   crew?: { name: string; isLocal?: boolean; seen: string[]; dead?: boolean }[];
   /** Only while in the shop: one entry per physical copy. */

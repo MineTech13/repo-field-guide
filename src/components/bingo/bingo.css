@@ -100,3 +100,16 @@
 .bingo-host label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .bingo-host select { font: inherit; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 4px; }
 .bingo-rejoin { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bingo-rules { display: flex; flex-direction: column; gap: 12px; }
+.bingo-editor { display: flex; flex-direction: column; gap: 12px; }
+.bingo-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bingo-add { display: flex; gap: 8px; }
+.bingo-add .search { flex: 1; min-width: 0; }
+.bingo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bingo-chips button.chip { font: inherit; font-size: 0.82rem; cursor: pointer; color: var(--text); }
+.bingo-rule { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.bingo-rule > div, .bingo-rule > label { flex: 1 1 220px; min-width: 0; }
+.bingo-rule > label { display: flex; gap: 8px; align-items: flex-start; }
+.bingo-summary { display: block; overflow-wrap: anywhere; }
+.bingo-rules summary { cursor: pointer; padding: 6px 0; font-weight: 650; }
+.bingo-code { width: 100%; resize: vertical; font-family: ui-monospace, monospace; font-size: 0.75rem; }

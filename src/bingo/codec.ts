@@ -14,6 +14,11 @@ export interface Feed {
   map: string | null;
   valuables: { name: string; inHaul?: boolean }[];
   crew: CrewMember[];
+  haul?: number;
+  extractions?: number;
+  surplus?: number;
+  /** Monster keys the team has killed this level. */
+  killed?: string[];
 }
 
 export interface CrewMember {
@@ -112,7 +117,12 @@ export function clean(raw: unknown): Message | null {
 export function cleanFeed(raw: unknown): Feed | null {
   const f = raw as Partial<Feed> | null | undefined;
   if (!f || !Number.isFinite(f.at) || !Number.isFinite(f.level) || !Array.isArray(f.crew) || !Array.isArray(f.valuables)) return null;
+  const num = (v: unknown) => (Number.isFinite(v) ? (v as number) : undefined);
   return {
+    haul: num(f.haul),
+    extractions: num(f.extractions),
+    surplus: num(f.surplus),
+    killed: Array.isArray(f.killed) ? f.killed.filter((k) => str(k, 60)).slice(0, 60) : undefined,
     at: f.at!,
     level: f.level!,
     map: str(f.map, 80) ? f.map : null,
