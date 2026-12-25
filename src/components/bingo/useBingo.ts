@@ -11,7 +11,7 @@ import { completedLines, isDone, losable, lose, lossText, mergeMarks, owner, sup
 import type { SyncStatus } from '../../bingo/sync';
 import { useLive } from '../../live/store';
 
-const STORE = 'repo-field-guide:bingo:v1';
+export const STORE = 'repo-field-guide:bingo:v1';
 /** A host feed older than this is from an earlier session. */
 const FEED_AGE = 15 * 60_000;
 
@@ -20,6 +20,10 @@ export interface CardSave {
   marks: Marks;
   memory: AutoMemory;
   others: Record<string, Peer>;
+  /** Set after taking your old place back: who you play as on this card. */
+  as?: { id: string; n: number };
+  /** You said the player with your name is someone else. */
+  notMe?: boolean;
   /** Your in-game name, when auto-tick comes from the host. */
   ingame?: string;
   /** Deaths still waiting for you to choose what to lose. */
@@ -55,6 +59,16 @@ export function save(next: Saved) {
   }
 }
 
+/** Another tab saved: keep the ticks of both instead of letting the last write win. */
+export function mergeSaved(mine: Saved, theirs: Saved): Saved {
+  const cards = { ...mine.cards };
+  for (const [id, t] of Object.entries(theirs.cards)) {
+    const m = cards[id];
+    cards[id] = m && m.code === t.code ? { ...t, marks: mergeMarks(m.marks, t.marks) } : t;
+  }
+  return { ...theirs, cards };
+}
+
 const emptyCard = (code: string): CardSave => ({ code, marks: {}, memory: {}, others: {}, pending: 0, log: [] });
 
 export function rerollsOf(marks: Marks): Rerolls {
@@ -87,7 +101,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   const synced = cfg.mode !== 'solo';
   /** Auto-tick from the host's mod needs a way to receive it. */
   const hostMode = cfg.feed === 'host' && synced;
-  const me = saved.id;
+  const me = card$.as?.id ?? saved.id;
   const myName = saved.name || 'Player';
 
   const update = (fn: (c: CardSave) => CardSave) =>
@@ -107,7 +121,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   useEffect(() => {
     update((c) => c); // remember this card
     if (!synced || typeof WebSocket === 'undefined' || !crypto.subtle) return;
-    const known = Object.fromEntries(Object.values(card$.others).map((o) => [o.id, o.n]));
+    const known = { ...Object.fromEntries(Object.values(card$.others).map((o) => [o.id, o.n])), ...(card$.as && { [card$.as.id]: card$.as.n }) };
     const h = new Hub(cfg.id, me, known, {
       onPeer: (id, peer) =>
         update((c) => {
@@ -249,6 +263,19 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
 
   const pickIngame = (name: string) => update((c) => ({ ...c, ingame: name }));
 
+  // Someone on the card has your name: probably you, from another browser or before clearing data.
+  const twin = synced && !card$.notMe ? Object.values(card$.others).find((o) => o.name.toLowerCase() === myName.toLowerCase()) : undefined;
+  const notMe = () => update((c) => ({ ...c, notMe: true }));
+  const takeOver = async (id: string) => {
+    const peer = card$.others[id];
+    if (!peer) return;
+    await hub.current?.leave(); // drop the player this browser had just joined as
+    update((c) => {
+      const { [id]: _mine, ...others } = c.others;
+      return { ...c, as: { id, n: peer.n }, marks: mergeMarks(c.marks, peer.marks), others, log: log(c, `↩️ Welcome back, ${peer.name}.`) };
+    });
+  };
+
   const forget = (id: string) => {
     const tag = card$.others[id]?.tag;
     if (tag) void hub.current?.remove(id, tag);
@@ -262,7 +289,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
     });
   };
 
-  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live, gameOnly, gamePeers: gamePeers.length, hostMode, hostFeed, identity, pickIngame };
+  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live, gameOnly, gamePeers: gamePeers.length, hostMode, twin, takeOver, notMe, hostFeed, identity, pickIngame };
 }
 
 export type Bingo = ReturnType<typeof useBingo>;

@@ -28,6 +28,7 @@ Private-group feature; not meant for `main` unless the owner asks. Goals from th
 - Sync (`src/bingo/hub.ts`): everything is compressed and AES-GCM encrypted with a key derived from the card id in the invite link (`codec.ts`). Two ways carry it:
   - Web: retained MQTT messages on the public `broker.hivemq.com` (`broker.emqx.io` silently drops retained messages). Topics and player slots are hashes.
   - Game (mod 0.4+): the page `POST`s its sealed state to the mod (`/bingo`), which attaches it to the local Photon player (`BingoLink.cs`). The page stops publishing to the web once everyone in the lobby is on the card this way.
+- Reload and reopen are safe (localStorage). On another browser, joining with the same name offers to take that player over (`takeOver` in `useBingo.ts`); tabs on one card merge through the `storage` event.
 - Host-only mod: a card with "Auto-tick from: the host's mod" uses the host's `crew` (what each player had on screen) and passes it on; each page applies only its own player's part. In lockout, team-wide goals are claimed by hand.
 - Test two linked mods: `node scripts/mock-game.mjs level --host --link 47382` and `node scripts/mock-game.mjs level --port 47382 --link 47381`.
 - Not tried in a real game: the Photon relay and the host's per-player tracking.

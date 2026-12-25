@@ -1,9 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { CATEGORIES, CAT_LABEL, decodeConfig, defaultConfig, encodeConfig, goalPool, MAX_PLAYERS, MAX_SIDE, MIN_SIDE, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
 import { useLive } from '../../live/store';
 import { CompanionPanel } from '../round/CompanionPanel';
 import { Board } from './Board';
-import { loadSaved, save, type Saved } from './useBingo';
+import { loadSaved, mergeSaved, save, STORE, type Saved } from './useBingo';
 import './bingo.css';
 
 export function BingoPage({ code }: { code?: string }) {
@@ -14,6 +14,14 @@ export function BingoPage({ code }: { code?: string }) {
       save(next);
       return next;
     });
+  // The invite link opened a second time: both tabs keep each other's ticks.
+  useEffect(() => {
+    const other = (e: StorageEvent) => {
+      if (e.key === STORE && e.newValue) setState((s) => mergeSaved(s, loadSaved()));
+    };
+    addEventListener('storage', other);
+    return () => removeEventListener('storage', other);
+  }, []);
   const cfg = code ? decodeConfig(code) : null;
   const snap = useLive();
 
@@ -58,6 +66,7 @@ function Join({ cfg, setSaved }: { cfg: Config; setSaved: (fn: (s: Saved) => Sav
         <b>{MODE_LABEL[cfg.mode]}</b> · {cfg.size}×{cfg.rows}. {MODE_HELP[cfg.mode]}
       </p>
       <NameField value={name} onInput={setName} />
+      {cfg.mode !== 'solo' && <p class="muted small">Played this card on another browser or device? Use the same name to get your ticks back.</p>}
       <button class="btn primary">Join</button>
     </form>
   );

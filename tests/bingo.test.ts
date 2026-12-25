@@ -5,6 +5,7 @@ import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCa
 import { completedLines, winningLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
 import { connectPacket, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
 import { Hub, type Peer } from '../src/bingo/hub';
+import { mergeSaved, type Saved } from '../src/components/bingo/useBingo';
 import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
 import { fromFeed, identify } from '../src/bingo/auto';
 import type { GameStateV1 } from '../src/live/schema';
@@ -284,6 +285,30 @@ describe('saved players', () => {
     expect(got).toHaveLength(0);
     await from(300);
     expect(got.map((p) => p?.n)).toEqual([300]);
+    hub.close();
+  });
+});
+
+describe('rejoining', () => {
+  it('keeps the ticks of two tabs on one card', () => {
+    const card = (marks: Marks) => ({ code: 'c', marks, memory: {}, others: {}, pending: 0, log: [] });
+    const saved = (marks: Marks): Saved => ({ id: 'me', name: 'n', who: {}, last: 'c', cards: { k: card(marks) } });
+    const merged = mergeSaved(saved({ a: { v: true, t: 1 }, b: { v: true, t: 5 } }), saved({ b: { v: false, t: 2 }, c: { v: true, t: 3 } }));
+    expect(merged.cards.k.marks).toEqual({ a: { v: true, t: 1 }, b: { v: true, t: 5 }, c: { v: true, t: 3 } });
+  });
+
+  it('counts on from the place you take over, and stops speaking as the one you left', async () => {
+    const card = 'abcdefgh23456789abcdefgh';
+    const room = await openRoom(card);
+    const relayed: string[] = [];
+    const events = { onPeer: () => {}, onStatus: () => {}, relay: (_r: string, _t: string, data: string) => relayed.push(data) };
+    const hub = new Hub(card, 'oldplace', { oldplace: 9e15 }, events, 'ws://127.0.0.1:1');
+    await hub.send({ name: 'N', marks: {} });
+    expect((await unseal(room, relayed[0]))!.n).toBeGreaterThan(9e15 - 1);
+    await hub.leave();
+    await hub.send({ name: 'N', marks: {} });
+    await hub.repost();
+    expect(relayed).toHaveLength(1);
     hub.close();
   });
 });

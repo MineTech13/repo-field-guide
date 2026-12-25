@@ -116,6 +116,19 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
           🎉 {winner}
         </div>
       )}
+      {b.twin && (
+        <section class="panel bingo-rejoin" role="alert">
+          <span>
+            <b>{b.twin.name}</b> is already on this card. Is that you from before?
+          </span>
+          <button class="btn primary" onClick={() => void b.takeOver(b.twin!.id)}>
+            Yes, take my ticks back
+          </button>
+          <button class="btn" onClick={b.notMe}>
+            No, someone else
+          </button>
+        </section>
+      )}
       {b.save.pending > 0 && (
         <section class="panel bingo-penalty" role="alert">
           <h3>💀 Choose what to lose{b.save.pending > 1 ? ` (${b.save.pending} deaths)` : ''}</h3>

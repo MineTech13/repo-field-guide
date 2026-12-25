@@ -43,6 +43,7 @@ export class Hub {
   private seen: Record<string, number> = {};
   private closed = false;
   private quiet = false;
+  private left = false;
 
   constructor(
     cardId: string,
@@ -53,6 +54,8 @@ export class Hub {
     url?: string,
   ) {
     for (const [id, n] of Object.entries(known)) if (n) this.seen[id] = n;
+    // Taking a place over: count on from it, even if this device's clock is behind.
+    this.counter = known[me] ?? 0;
     this.queue = openRoom(cardId).then(async (room) => {
       this.room = room;
       this.topic = room.topic;
@@ -75,6 +78,7 @@ export class Hub {
 
   send(state: MyState) {
     return this.run(async (room) => {
+      if (this.left) return;
       this.latest = await seal(room, { from: this.me, n: this.next(), ...state });
       this.web?.publish(this.latest);
       this.events.relay(this.topic, this.tag, this.latest);
@@ -106,6 +110,16 @@ export class Hub {
   remove(id: string, tag: string) {
     return this.run(async (room) => {
       this.web?.notice(tag, await seal(room, { from: this.me, n: this.next(), remove: id }));
+    });
+  }
+
+  /** Take yourself off the card, because you're carrying on as another player. */
+  leave() {
+    return this.run(async (room) => {
+      this.left = true;
+      this.latest = '';
+      this.web?.setQuiet(false);
+      this.web?.publish(await seal(room, { from: this.me, n: this.next(), remove: this.me }));
     });
   }
 
