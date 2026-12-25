@@ -305,7 +305,8 @@
     "aliases": [],
     "nicknames": [
       "shadow kid",
-      "ghost kid"
+      "ghost kid",
+      "slender baby"
     ],
     "gameKey": "ENEMY.THIN_MAN",
     "emoji": "🌑",
@@ -355,7 +356,8 @@
     "nicknames": [
       "puker",
       "vomit frog",
-      "face hugger"
+      "face hugger",
+      "bread fish"
     ],
     "gameKey": "ENEMY.SLOW_MOUTH",
     "emoji": "🤮",
@@ -405,7 +407,8 @@
     "aliases": [],
     "nicknames": [
       "bug",
-      "leech"
+      "leech",
+      "donut spider"
     ],
     "gameKey": "ENEMY.TICK",
     "emoji": "🪲",
@@ -453,7 +456,8 @@
     "aliases": [],
     "nicknames": [
       "runner",
-      "crazy animal"
+      "crazy animal",
+      "leggy"
     ],
     "gameKey": "ENEMY.ANIMAL",
     "emoji": "🐾",
@@ -553,7 +557,9 @@
     "aliases": [],
     "nicknames": [
       "gust guy",
-      "wind guy"
+      "wind guy",
+      "dough boi",
+      "dough boy"
     ],
     "gameKey": "ENEMY.BOWTIE",
     "emoji": "🎀",
@@ -603,7 +609,8 @@
     "aliases": [],
     "nicknames": [
       "frog chef",
-      "knife frog"
+      "knife frog",
+      "forg"
     ],
     "gameKey": "ENEMY.TUMBLER",
     "emoji": "🔪",
@@ -704,7 +711,8 @@
     ],
     "nicknames": [
       "head thief",
-      "head stealer"
+      "head stealer",
+      "goblin"
     ],
     "gameKey": "ENEMY.HEAD_GRABBER",
     "emoji": "🫳",
@@ -754,7 +762,8 @@
     "nicknames": [
       "plant",
       "heart plant",
-      "pink gas"
+      "pink gas",
+      "fly trap"
     ],
     "gameKey": "ENEMY.HEART_HUGGER",
     "emoji": "💗",
@@ -807,7 +816,9 @@
     "nicknames": [
       "invisible",
       "breather",
-      "footprints"
+      "footprints",
+      "shadow man",
+      "shadow boi"
     ],
     "gameKey": "ENEMY.HIDDEN",
     "emoji": "👣",
@@ -860,7 +871,8 @@
     "nicknames": [
       "alien",
       "gravity alien",
-      "floaty"
+      "floaty",
+      "butt brain"
     ],
     "gameKey": "ENEMY.FLOATER",
     "emoji": "🧠",
@@ -915,7 +927,8 @@
     "nicknames": [
       "spotlight",
       "flyer",
-      "light thing"
+      "light thing",
+      "phantom cop"
     ],
     "gameKey": "ENEMY.OOGLY",
     "emoji": "🔦",
@@ -968,7 +981,8 @@
     "aliases": [],
     "nicknames": [
       "baby",
-      "big baby"
+      "big baby",
+      "little shit"
     ],
     "gameKey": "ENEMY.VALUABLE_THROWER",
     "emoji": "👶",
@@ -1015,7 +1029,9 @@
     "aliases": [],
     "nicknames": [
       "screamer",
-      "thrower"
+      "thrower",
+      "night crawler",
+      "hand man"
     ],
     "gameKey": "ENEMY.UPSCREAM",
     "emoji": "📢",
@@ -1069,7 +1085,9 @@
     "nicknames": [
       "bomb thrower",
       "head thrower",
-      "radiation guy"
+      "radiation guy",
+      "squishy boi",
+      "squishy boy"
     ],
     "gameKey": "ENEMY.BOMB_THROWER",
     "emoji": "☢️",
@@ -1176,7 +1194,8 @@
     "aliases": [],
     "nicknames": [
       "floating head",
-      "big head"
+      "big head",
+      "headmin"
     ],
     "gameKey": "ENEMY.HEAD",
     "emoji": "🗿",
@@ -1227,7 +1246,8 @@
     "nicknames": [
       "shotgun guy",
       "blind guy",
-      "cowboy"
+      "cowboy",
+      "gunman"
     ],
     "gameKey": "ENEMY.HUNTER",
     "emoji": "🎯",
@@ -1279,7 +1299,8 @@
     "aliases": [],
     "nicknames": [
       "clapper",
-      "hands"
+      "hands",
+      "the fuckin nun"
     ],
     "gameKey": "ENEMY.SHADOW",
     "emoji": "👏",
@@ -1328,7 +1349,8 @@
     "nicknames": [
       "horse",
       "ceiling horse",
-      "tongue horse"
+      "tongue horse",
+      "hontz"
     ],
     "gameKey": "ENEMY.SNATCHER",
     "emoji": "🐴",
@@ -1383,7 +1405,8 @@
     "nicknames": [
       "blender",
       "blade guy",
-      "spinner"
+      "spinner",
+      "machete lady"
     ],
     "gameKey": "ENEMY.RUNNER",
     "emoji": "⚔️",
@@ -1431,7 +1454,8 @@
     "aliases": [],
     "nicknames": [
       "robe guy",
-      "don't look guy"
+      "don't look guy",
+      "death"
     ],
     "gameKey": "ENEMY.ROBE",
     "emoji": "👻",
@@ -1483,7 +1507,9 @@
     "aliases": [],
     "nicknames": [
       "mace guy",
-      "big mace"
+      "big mace",
+      "big boi",
+      "big boy"
     ],
     "gameKey": "ENEMY.SLOW_WALKER",
     "emoji": "🔨",
