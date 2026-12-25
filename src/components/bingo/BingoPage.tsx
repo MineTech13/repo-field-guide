@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { CATEGORIES, CAT_LABEL, decodeConfig, defaultConfig, encodeConfig, goalPool, MAX_PLAYERS, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
+import { CATEGORIES, CAT_LABEL, decodeConfig, defaultConfig, encodeConfig, goalPool, MAX_PLAYERS, MAX_SIDE, MIN_SIDE, MODE_HELP, MODE_LABEL, neededGoals, randomId, type Config, type Mode } from '../../bingo/card';
 import { useLive } from '../../live/store';
 import { CompanionPanel } from '../round/CompanionPanel';
 import { Board } from './Board';
@@ -55,7 +55,7 @@ function Join({ cfg, setSaved }: { cfg: Config; setSaved: (fn: (s: Saved) => Sav
     >
       <h2>Join the bingo</h2>
       <p>
-        <b>{MODE_LABEL[cfg.mode]}</b> · {cfg.size}×{cfg.size}. {MODE_HELP[cfg.mode]}
+        <b>{MODE_LABEL[cfg.mode]}</b> · {cfg.size}×{cfg.rows}. {MODE_HELP[cfg.mode]}
       </p>
       <NameField value={name} onInput={setName} />
       <button class="btn primary">Join</button>
@@ -87,10 +87,31 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
+const SIZES = [3, 4, 5, 6, 7];
+
+/** One side of a custom card, with − and + so it works without a keyboard. */
+function Side({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <div class="bingo-side-pick">
+      <span class="field-label">{label}</span>
+      <div class="bingo-seg">
+        <button type="button" aria-label={`Fewer ${label.toLowerCase()}`} disabled={value <= MIN_SIDE} onClick={() => onChange(value - 1)}>
+          −
+        </button>
+        <output>{value}</output>
+        <button type="button" aria-label={`More ${label.toLowerCase()}`} disabled={value >= MAX_SIDE} onClick={() => onChange(value + 1)}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) => Saved) => void }) {
   const [cfg, setCfg] = useState<Config>(() => defaultConfig(randomId(24)));
   const [name, setName] = useState(saved.name);
   const set = (patch: Partial<Config>) => setCfg((c) => ({ ...c, ...patch }));
+  const [custom, setCustom] = useState(false);
   const pool = goalPool(cfg).length;
   const enough = pool >= neededGoals(cfg);
   const resume = saved.last ? decodeConfig(saved.last) : null;
@@ -136,7 +157,25 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
           <Toggle label="Only monster combos our modpack can do (the underlined ones)" checked={cfg.pack} onChange={(pack) => set({ pack })} />
         </div>
 
-        <Choice label="Card size" value={cfg.size} options={[[3, '3×3'], [4, '4×4'], [5, '5×5']]} onChange={(size) => set({ size })} />
+        <Choice
+          label="Card size"
+          value={custom ? 'custom' : String(cfg.size)}
+          options={[...SIZES.map((n): [string, string] => [String(n), `${n}×${n}`]), ['custom', 'Custom']]}
+          onChange={(v) => {
+            setCustom(v === 'custom');
+            if (v !== 'custom') set({ size: Number(v), rows: Number(v) });
+          }}
+        />
+        {custom && (
+          <div class="bingo-custom">
+            <Side label="Across" value={cfg.size} onChange={(size) => set({ size })} />
+            <span aria-hidden="true">×</span>
+            <Side label="Down" value={cfg.rows} onChange={(rows) => set({ rows })} />
+            <span class="muted small">
+              {cfg.size * cfg.rows} squares{cfg.size !== cfg.rows ? '. Lines are rows and columns; diagonals need a square card.' : ''}
+            </span>
+          </div>
+        )}
         {cfg.mode !== 'lockout' && <Choice label="To win" value={cfg.win} options={[[1, '1 line'], [2, '2 lines'], [3, '3 lines'], ['all', 'Blackout']]} onChange={(win) => set({ win })} />}
         <Choice label="Numbers (doors, lids, rounds…)" value={cfg.diff} options={[['chill', 'Chill'], ['normal', 'Full range'], ['chaos', 'Chaos']]} onChange={(diff) => set({ diff })} />
         {cfg.mode !== 'solo' && <Choice label="Auto-tick from (companion mod)" value={cfg.feed} options={[['own', 'Each player’s own mod'], ['host', 'The host’s mod is enough']]} onChange={(feed) => set({ feed })} />}
@@ -147,7 +186,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
         <div class="bingo-field">
           <Toggle label="Spin animation for wheel squares" checked={cfg.spin} onChange={(spin) => set({ spin })} />
           <Toggle label="Unfinished combos reset on a new level (except multi-level ones)" checked={cfg.oneLevel} onChange={(oneLevel) => set({ oneLevel })} />
-          {cfg.size % 2 === 1 && <Toggle label="Free square in the middle" checked={cfg.free} onChange={(free) => set({ free })} />}
+          {cfg.size % 2 === 1 && cfg.rows % 2 === 1 && <Toggle label="Free square in the middle" checked={cfg.free} onChange={(free) => set({ free })} />}
         </div>
 
         {!enough && (

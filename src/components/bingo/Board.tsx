@@ -65,7 +65,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
       <header class="panel bingo-bar">
         <div>
           <h2>
-            {MODE_LABEL[cfg.mode]} bingo <span class="muted small">{cfg.size}×{cfg.size}</span>
+            {MODE_LABEL[cfg.mode]} bingo <span class="muted small">{cfg.size}×{cfg.rows}</span>
           </h2>
           <p class="muted small">{MODE_HELP[cfg.mode]}</p>
         </div>
@@ -149,7 +149,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
       {who && <WhosWho b={b} setSaved={setSaved} />}
 
       <div class="bingo-layout">
-        <div class="bingo-grid" style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))` }}>
+        <div class={`bingo-grid ${cfg.size > 5 ? 'wide' : ''}`} style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(var(--sq-min, 0px), 1fr))` }}>
           {card.map((g, i) => {
             const own = cfg.mode === 'lockout' && g.id !== 'free' ? players.find((p) => p.id === b.owners[i]) : null;
             const done = cfg.mode === 'lockout' && g.id !== 'free' ? !!own : mine.done[i];

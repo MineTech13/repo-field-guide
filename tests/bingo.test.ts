@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import data from '../src/data/bingo.json';
 import { applyAuto, DEFAULT_WHO, valuableMatches } from '../src/bingo/auto';
-import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Goal } from '../src/bingo/card';
-import { completedLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
+import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Config, type Goal } from '../src/bingo/card';
+import { completedLines, winningLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
 import { connectPacket, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
 import { Hub, type Peer } from '../src/bingo/hub';
 import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
@@ -49,9 +49,26 @@ describe('card', () => {
   });
 
   it('puts the free square in the middle', () => {
-    const c = cfg({ free: true, size: 3 as const });
+    const c = cfg({ free: true, size: 3, rows: 3 });
     expect(generateCard(c)[4]).toBe(FREE);
     expect(neededGoals(c)).toBe(8);
+  });
+
+  it('makes rectangular cards, with diagonals only on square ones', () => {
+    const c = cfg({ size: 6, rows: 3, free: true });
+    expect(generateCard(c)).toHaveLength(18);
+    expect(generateCard(c)).not.toContain(FREE);
+    expect(winningLines(6, 3)).toHaveLength(9);
+    expect(winningLines(4)).toHaveLength(10);
+    expect(winningLines(3, 5).every((l) => l.every((i) => i < 15))).toBe(true);
+    expect(generateCard(cfg({ size: 5, rows: 3, free: true }))[7]).toBe(FREE);
+  });
+
+  it('reads sizes from the link, and treats old links as square', () => {
+    expect(decodeConfig(encodeConfig(cfg({ size: 8, rows: 2 })))).toMatchObject({ size: 8, rows: 2 });
+    const { rows: _rows, ...old } = cfg({ size: 4 });
+    expect(decodeConfig(encodeConfig(old as Config))).toMatchObject({ size: 4, rows: 4 });
+    expect(decodeConfig(encodeConfig(cfg({ size: 99, rows: 0 })))).toMatchObject({ size: 5, rows: 5 });
   });
 
   it('re-rolls one square without ever changing another', () => {

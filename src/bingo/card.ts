@@ -16,11 +16,14 @@ export interface Config {
   /** Seed for the card; also the name of the sync room. */
   id: string;
   mode: Mode;
-  size: 3 | 4 | 5;
+  /** Squares across. */
+  size: number;
+  /** Squares down. */
+  rows: number;
   cats: Category[];
   /** Only monster combos the doc marks as possible in the modpack. */
   pack: boolean;
-  /** Free square in the middle (odd sizes). */
+  /** Free square in the middle (only if both sides are odd). */
   free: boolean;
   diff: Difficulty;
   win: Win;
@@ -86,12 +89,15 @@ export const CAT_LABEL: Record<Category, string> = {
 export const CATEGORIES = Object.keys(CAT_LABEL) as Category[];
 
 export const MAX_PLAYERS = 6;
+export const MIN_SIDE = 2;
+export const MAX_SIDE = 8;
 
 export const defaultConfig = (id: string): Config => ({
   v: 1,
   id,
   mode: 'coop',
   size: 5,
+  rows: 5,
   cats: [...CATEGORIES],
   pack: true,
   free: false,
@@ -168,7 +174,9 @@ export function goalPool(cfg: Config): Source[] {
 }
 
 /** Squares the card needs from the pool. */
-export const neededGoals = (cfg: Config) => cfg.size * cfg.size - (cfg.free && cfg.size % 2 === 1 ? 1 : 0);
+export const neededGoals = (cfg: Config) => cfg.size * cfg.rows - (hasFree(cfg) ? 1 : 0);
+
+export const hasFree = (cfg: Config) => cfg.free && cfg.size % 2 === 1 && cfg.rows % 2 === 1;
 
 function build(cfg: Config, { cat, raw }: Source, seed: string): Goal {
   const rnd = seeded(`${seed}:${raw.id}`);
@@ -229,7 +237,7 @@ function baseSources(cfg: Config, seed: string): Source[] {
 export function generateCard(cfg: Config, owner = '', rerolls: Rerolls = {}): Goal[] {
   const seed = seedFor(cfg, owner);
   const goals = baseSources(cfg, seed).map((s) => build(cfg, s, seed));
-  if (cfg.free && cfg.size % 2 === 1) goals.splice((cfg.size * cfg.size - 1) / 2, 0, FREE);
+  if (hasFree(cfg)) goals.splice((cfg.size * cfg.rows - 1) / 2, 0, FREE);
 
   const pool = goalPool(cfg);
   for (const index of Object.keys(rerolls).map(Number).sort((a, b) => a - b)) {
@@ -261,11 +269,14 @@ export function decodeConfig(code: string): Config | null {
     const d = defaultConfig(raw.id);
     const one = <T>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
     const cats = Array.isArray(raw.cats) ? CATEGORIES.filter((c) => raw.cats!.includes(c)) : d.cats;
+    const side = (value: unknown, fallback: number) => (Number.isInteger(value) && (value as number) >= MIN_SIDE && (value as number) <= MAX_SIDE ? (value as number) : fallback);
+    const size = side(raw.size, d.size);
     return {
       v: 1,
       id: raw.id,
       mode: one(raw.mode, ['coop', 'race', 'lockout', 'separate', 'solo'] as const, d.mode),
-      size: one(raw.size, [3, 4, 5] as const, d.size),
+      size,
+      rows: side(raw.rows, size), // links from before rows existed are square
       cats: cats.length ? cats : d.cats,
       pack: raw.pack !== false,
       free: raw.free === true,

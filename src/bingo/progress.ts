@@ -79,12 +79,16 @@ export const toggleDone = (view: Marks, g: Goal): Patch => ({ [key.done(g.id)]: 
 
 // ---- lines ----
 
-export function winningLines(size: number): number[][] {
-  const n = Array.from({ length: size }, (_, i) => i);
-  return [...n.map((r) => n.map((c) => r * size + c)), ...n.map((c) => n.map((r) => r * size + c)), n.map((i) => i * size + i), n.map((i) => i * size + (size - 1 - i))];
+/** Every row and column, plus both diagonals when the card is square. */
+export function winningLines(size: number, rows = size): number[][] {
+  const across = Array.from({ length: size }, (_, i) => i);
+  const down = Array.from({ length: rows }, (_, i) => i);
+  const lines = [...down.map((r) => across.map((c) => r * size + c)), ...across.map((c) => down.map((r) => r * size + c))];
+  if (size === rows) lines.push(across.map((i) => i * size + i), across.map((i) => i * size + (size - 1 - i)));
+  return lines;
 }
 
-export const completedLines = (done: boolean[], size: number) => winningLines(size).filter((line) => line.every((i) => done[i]));
+export const completedLines = (done: boolean[], size: number, rows = size) => winningLines(size, rows).filter((line) => line.every((i) => done[i]));
 
 // ---- lockout ----
 

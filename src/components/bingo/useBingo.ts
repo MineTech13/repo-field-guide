@@ -191,7 +191,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
     const theirs = cfg.mode === 'separate' && p.id !== me ? generateCard(cfg, p.id, rerollsOf(p.marks)) : card;
     const marks = cfg.mode === 'coop' ? cardMarks : p.marks;
     const done = theirs.map((g, i) => (cfg.mode === 'lockout' && g.id !== 'free' ? owners[i] === p.id : isDone(marks, g)));
-    return { ...p, me: p.id === me, color: ids.indexOf(p.id) % 6, card: theirs, done, lines: completedLines(done, cfg.size).length };
+    return { ...p, me: p.id === me, color: ids.indexOf(p.id) % 6, card: theirs, done, lines: completedLines(done, cfg.size, cfg.rows).length };
   });
   const mine = players[0];
 
