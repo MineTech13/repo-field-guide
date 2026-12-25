@@ -206,6 +206,7 @@ namespace RepoFieldGuide.Companion
             }
             if (contentType == null || !contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) || length <= 0 || length > 65536)
             {
+                BingoState = null; // a card we can't pass on: drop the old one, so the page stays on web sync
                 Write(stream, "400 Bad Request", cors, "text/plain", "bad request");
                 return;
             }
@@ -220,6 +221,7 @@ namespace RepoFieldGuide.Companion
             catch (Exception) { /* not JSON: refused below */ }
             if (!BingoLink.Valid(state))
             {
+                BingoState = null;
                 Write(stream, "400 Bad Request", cors, "text/plain", "bad request");
                 return;
             }

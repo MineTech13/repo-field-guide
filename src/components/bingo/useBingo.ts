@@ -85,6 +85,8 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   const [status, setStatus] = useState<SyncStatus>('offline');
   const hub = useRef<Hub | null>(null);
   const synced = cfg.mode !== 'solo';
+  /** Auto-tick from the host's mod needs a way to receive it. */
+  const hostMode = cfg.feed === 'host' && synced;
   const me = saved.id;
   const myName = saved.name || 'Player';
 
@@ -105,7 +107,8 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
   useEffect(() => {
     update((c) => c); // remember this card
     if (!synced || typeof WebSocket === 'undefined' || !crypto.subtle) return;
-    const h = new Hub(cfg.id, me, {
+    const known = Object.fromEntries(Object.values(card$.others).map((o) => [o.id, o.n]));
+    const h = new Hub(cfg.id, me, known, {
       onPeer: (id, peer) =>
         update((c) => {
           const others = { ...c.others };
@@ -132,7 +135,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
 
   // What the game says: your own mod, or (if this card is set up that way) the host's.
   const hostContent =
-    cfg.feed === 'host' && live?.host && live.crew && live.phase === 'level'
+    hostMode && live?.host && live.crew && live.phase === 'level'
       ? {
           level: live.levelsCompleted ?? 0,
           map: live.map ?? null,
@@ -214,7 +217,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
 
   // ---- auto-tracking ----
   const hostFeed =
-    cfg.feed === 'host'
+    hostMode
       ? (myFeed ??
         Object.values(card$.others)
           .map((o) => o.feed)
@@ -242,7 +245,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
         log: Object.keys(result.reset).length ? log(c, 'New level: unfinished one-level combos reset.') : c.log,
       }));
     if (result.died) die();
-  }, [sourceKey, code, JSON.stringify(who)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sourceKey, code, JSON.stringify(who), JSON.stringify(view)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickIngame = (name: string) => update((c) => ({ ...c, ingame: name }));
 
@@ -259,7 +262,7 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
     });
   };
 
-  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live, gameOnly, gamePeers: gamePeers.length, hostFeed, identity, pickIngame };
+  return { card, rerolls, view, cardMarks, players, mine, owners, status, synced, who, save: card$, apply, die, choose, losses, forget, liveOn: !!live, gameOnly, gamePeers: gamePeers.length, hostMode, hostFeed, identity, pickIngame };
 }
 
 export type Bingo = ReturnType<typeof useBingo>;

@@ -68,7 +68,7 @@ export const MODE_LABEL: Record<Mode, string> = {
 export const MODE_HELP: Record<Mode, string> = {
   coop: 'One card. Everyone’s ticks fill it together, live.',
   race: 'Same card, everyone ticks their own. First to the win target.',
-  lockout: 'Same card. A square belongs to whoever completes it first; most squares wins.',
+  lockout: 'Same card. A square belongs to whoever completes it first; most squares wins. Auto-tick leaves team-wide goals (valuables, rounds, map order) for you to claim by hand.',
   separate: 'Everyone gets a different card and can watch the others.',
   solo: 'Same card from the link, each device on its own. Nothing is sent anywhere.',
 };

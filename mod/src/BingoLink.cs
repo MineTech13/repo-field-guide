@@ -18,14 +18,15 @@ namespace RepoFieldGuide.Companion
         /// <summary>The page re-sends its state every 20 s; after this long without, it's gone.</summary>
         private const double ExpirySeconds = 150;
 
-        private static readonly Regex Format = new Regex("^[a-f0-9]{32}\\|[a-f0-9]{16}\\|[A-Za-z0-9+/=]{1,60000}$", RegexOptions.Compiled);
+        private static readonly Regex Format = new Regex("^[a-f0-9]{32}\\|[a-f0-9]{16}\\|[A-Za-z0-9+/=]{1,30000}$", RegexOptions.Compiled);
 
         private static float nextPublish;
         private static float noPageSince;
         /// <summary>Your own state while a page is feeding it, else null.</summary>
         private static string mine;
 
-        public static bool Valid(string state) => state != null && state.Length < 60100 && Format.IsMatch(state);
+        // Photon refuses strings over 32767 bytes, so stay under it.
+        public static bool Valid(string state) => state != null && state.Length < 30100 && Format.IsMatch(state);
 
         /// <summary>Main thread, every frame.</summary>
         public static void Tick(LocalServer server)

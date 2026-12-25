@@ -97,7 +97,7 @@ namespace RepoFieldGuide.Companion
             if (key == null || GameDirector.instance == null) return;
             foreach (var player in GameDirector.instance.PlayerList)
             {
-                if (player == null || player.isDisabled || !onScreen.GetOnScreen(player)) continue;
+                if (player == null || player.isDisabled || !(player.isLocal ? onScreen.OnScreenLocal : onScreen.GetOnScreen(player))) continue;
                 var name = player.playerName ?? "?";
                 if (!crewSeen.TryGetValue(name, out var set)) crewSeen[name] = set = new HashSet<string>();
                 set.Add(key);

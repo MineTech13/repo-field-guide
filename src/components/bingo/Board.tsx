@@ -130,7 +130,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
           </div>
         </section>
       )}
-      {cfg.feed === 'host' && (
+      {b.hostMode && (
         <section class="panel bingo-host">
           {b.hostFeed ? (
             <label>

@@ -4,6 +4,7 @@ import { applyAuto, DEFAULT_WHO, valuableMatches } from '../src/bingo/auto';
 import { CATEGORIES, decodeConfig, defaultConfig, encodeConfig, FREE, generateCard, goalPool, neededGoals, rerollChoice, seeded, type Goal } from '../src/bingo/card';
 import { completedLines, countOf, isDone, key, losable, lose, mergeMarks, owner, resetForNewLevel, setCount, supersede, toggleDone, toggleItem, write, type Marks } from '../src/bingo/progress';
 import { connectPacket, publishPacket, readPackets, readPublish } from '../src/bingo/sync';
+import { Hub, type Peer } from '../src/bingo/hub';
 import { clean, openRoom, playerTag, seal, unseal, type Feed } from '../src/bingo/codec';
 import { fromFeed, identify } from '../src/bingo/auto';
 import type { GameStateV1 } from '../src/live/schema';
@@ -253,6 +254,21 @@ describe('encryption', () => {
   it('gives a player a different slot in every room', async () => {
     expect(await playerTag('room1', 'me')).not.toBe(await playerTag('room2', 'me'));
     expect(await playerTag('room1', 'me')).toMatch(/^[a-f0-9]{16}$/);
+  });
+});
+
+describe('saved players', () => {
+  it('are not replaced by an older copy from the server', async () => {
+    const card = 'abcdefgh23456789abcdefgh';
+    const room = await openRoom(card);
+    const got: (Peer | null)[] = [];
+    const hub = new Hub(card, 'meeeeeee', { otherrrr: 200 }, { onPeer: (_, p) => got.push(p), onStatus: () => {}, relay: () => {} }, 'ws://127.0.0.1:1');
+    const from = async (n: number) => hub.receive('0'.repeat(16), await seal(room, { from: 'otherrrr', n, name: 'B', marks: {} }));
+    await from(100);
+    expect(got).toHaveLength(0);
+    await from(300);
+    expect(got.map((p) => p?.n)).toEqual([300]);
+    hub.close();
   });
 });
 

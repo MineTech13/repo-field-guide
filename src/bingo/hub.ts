@@ -14,6 +14,8 @@ export interface Peer {
   name: string;
   marks: Marks;
   feed?: Feed;
+  /** How new this is: the sender's message counter. */
+  n: number;
 }
 
 export interface MyState {
@@ -45,9 +47,12 @@ export class Hub {
   constructor(
     cardId: string,
     private me: string,
+    /** Counters of the players already saved here, so an older copy can't replace them. */
+    known: Record<string, number | undefined>,
     private events: HubEvents,
     url?: string,
   ) {
+    for (const [id, n] of Object.entries(known)) if (n) this.seen[id] = n;
     this.queue = openRoom(cardId).then(async (room) => {
       this.room = room;
       this.topic = room.topic;
@@ -93,7 +98,7 @@ export class Hub {
       this.seen[slot] = m.n;
       if (m.remove) {
         if (m.remove !== this.me) this.events.onPeer(m.remove, null);
-      } else if (m.name && m.marks) this.events.onPeer(m.from, { id: m.from, tag, name: m.name, marks: m.marks, feed: m.feed });
+      } else if (m.name && m.marks) this.events.onPeer(m.from, { id: m.from, tag, name: m.name, marks: m.marks, feed: m.feed, n: m.n });
     });
   }
 
