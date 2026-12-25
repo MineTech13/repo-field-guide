@@ -4,4 +4,4 @@
 
 Then open <https://repo-field-guide.pages.dev/#/live> on a second screen and turn on **Connect to game**.
 
-It only reads data, runs on your PC only, and your teammates don't need it.
+It never changes gameplay and your teammates don't need it. It only reads game data; the one thing it sends to other players is your encrypted bingo card, if you play one (you can turn that off).

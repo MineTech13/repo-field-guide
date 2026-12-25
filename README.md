@@ -15,7 +15,7 @@ Built with Vite, TypeScript and Preact. No backend: everything runs in the brows
 
 ## Companion mod (optional)
 
-A small, read-only, client-side BepInEx mod that fills the guide in for you. The website works fully without it.
+A small, client-side BepInEx mod that fills the guide in for you without changing gameplay. The website works fully without it.
 
 1. Download `RepoFieldGuide_Companion-….zip` from the [latest release](https://github.com/MineTech13/repo-field-guide/releases/latest).
 2. In r2modman, pick your profile → Settings → **Import local mod** → choose the zip.

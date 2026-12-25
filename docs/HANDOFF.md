@@ -2,7 +2,7 @@
 
 Notes for continuing work (by a person or a new Claude Code session) inside the dev container.
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-12-25)
 - **Site**: Cloudflare Pages at https://repo-field-guide.pages.dev. The old GitHub Pages URL redirects there.
 - **Branch `live-companion`** holds the second-screen companion work and isn't merged into `main` yet. Preview: https://live-companion.repo-field-guide.pages.dev/#/live
   - Live page: minimap (fills its box, Near/Mid/Far/All), threat, monsters met, extraction planner, Find with walking routes, team status, demo and replay.
@@ -25,7 +25,12 @@ Notes for continuing work (by a person or a new Claude Code session) inside the 
 ## Bingo (branch `bingo`, preview https://bingo.repo-field-guide.pages.dev/#/bingo)
 Private-group feature; not meant for `main` unless the owner asks. Goals from the owner's doc in `src/data/bingo.json`, logic in `src/bingo/`, UI in `src/components/bingo/`.
 - Modes: co-op, race, lockout, separate cards, same card without sync. Up to 6 players.
-- Sync: retained MQTT messages on the public `broker.hivemq.com` (`broker.emqx.io` silently drops retained messages). Only names and ticks are sent.
+- Sync (`src/bingo/hub.ts`): everything is compressed and AES-GCM encrypted with a key derived from the card id in the invite link (`codec.ts`). Two ways carry it:
+  - Web: retained MQTT messages on the public `broker.hivemq.com` (`broker.emqx.io` silently drops retained messages). Topics and player slots are hashes.
+  - Game (mod 0.4+): the page `POST`s its sealed state to the mod (`/bingo`), which attaches it to the local Photon player (`BingoLink.cs`). The page stops publishing to the web once everyone in the lobby is on the card this way.
+- Host-only mod: a card with "Auto-tick from: the host's mod" uses the host's `crew` (what each player had on screen) and passes it on; each page applies only its own player's part. In lockout, team-wide goals are claimed by hand.
+- Test two linked mods: `node scripts/mock-game.mjs level --host --link 47382` and `node scripts/mock-game.mjs level --port 47382 --link 47381`.
+- Not tried in a real game: the Photon relay and the host's per-player tracking.
 - Auto-tick from the companion: monsters seen (via "Who's who" nickname mapping), valuables in the extraction (or found), round, map order, deaths (optional penalty).
 - Monster nicknames are mapped from the group's monster list (`DEFAULT_WHO` in `src/bingo/auto.ts`).
 
@@ -39,7 +44,7 @@ Private-group feature; not meant for `main` unless the owner asks. Goals from th
   - Help-level preset, MenuLib page, Canvas HUD, REPOLib teammate sharing.
 
 ## Hard rules
-- **The mod is 100% optional.** Every site feature works with manual entry. The site never contacts localhost unless the user turns on "Connect to game". The mod only reads, is client-side only, and doesn't need the website.
+- **The mod is 100% optional.** Every site feature works with manual entry. The site never contacts localhost unless the user turns on "Connect to game". The mod never changes gameplay (it only reads, apart from attaching the encrypted bingo card to your own player), is client-side only, and doesn't need the website.
 - **Fair info only**:
   - Show only what's been discovered: explored rooms, discovered valuables, found heads, monsters seen on screen, pings, and what the Tab map shows.
   - A ping without Ping Info is only a spot on the map.

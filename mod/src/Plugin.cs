@@ -8,9 +8,10 @@ using UnityEngine;
 namespace RepoFieldGuide.Companion
 {
     /// <summary>
-    /// Optional, read-only companion for the R.E.P.O. Field Guide website.
-    /// It never changes gameplay: it only reads what the local player can know
-    /// and shares it with the website on this PC (127.0.0.1) or as a copy code.
+    /// Optional companion for the R.E.P.O. Field Guide website. It never changes gameplay:
+    /// it reads what the local player can know and shares it with the website on this PC
+    /// (127.0.0.1) or as a copy code. The one thing it writes is an encrypted bingo card
+    /// attached to your own player, so companions in the lobby can sync bingo.
     /// </summary>
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency("eberk30.pingit", BepInDependency.DependencyFlags.SoftDependency)] // load after Ping_It, if installed
@@ -18,7 +19,7 @@ namespace RepoFieldGuide.Companion
     {
         public const string Guid = "minetech13.repofieldguide.companion";
         public const string Name = "R.E.P.O. Field Guide Companion";
-        public const string Version = "0.3.3";
+        public const string Version = "0.4.0";
 
         internal static Plugin Instance { get; private set; }
         internal static ManualLogSource Log { get; private set; }
@@ -35,6 +36,7 @@ namespace RepoFieldGuide.Companion
         internal ConfigEntry<float> RecordInterval;
         internal ConfigEntry<int> KeepRecordings;
         internal ConfigEntry<bool> LiveLink;
+        internal ConfigEntry<bool> BingoSync;
         internal ConfigEntry<int> Port;
         internal ConfigEntry<string> AllowedOrigins;
         internal ConfigEntry<KeyboardShortcut> PanelKey;
@@ -74,7 +76,9 @@ namespace RepoFieldGuide.Companion
                 "If Ping_It is installed: show pings on the map. Enemy pings count as seen only with the Ping Info upgrade (that's when the game shows the name).");
 
             LiveLink = Config.Bind("Live link", "Enabled", true,
-                "Serve read-only game data on this PC for the website (http://127.0.0.1:<port>/state). Nothing leaves your PC.");
+                "Serve game data on this PC for the website (http://127.0.0.1:<port>/state). Game data stays on your PC.");
+            BingoSync = Config.Bind("Live link", "Sync bingo through the game", true,
+                "Share your encrypted bingo card with other companion users in your lobby over the game's network. Turn off to use only the website's own sync.");
             Port = Config.Bind("Live link", "Port", 47380,
                 new ConfigDescription("Local port for the live link.", new AcceptableValueRange<int>(1024, 65535)));
             AllowedOrigins = Config.Bind("Live link", "Extra allowed websites", "",
@@ -101,7 +105,7 @@ namespace RepoFieldGuide.Companion
             LiveLink.SettingChanged += (_, __) => { if (LiveLink.Value) StartServer(); else StopServer(); };
             Port.SettingChanged += (_, __) => { if (LiveLink.Value) { StopServer(); StartServer(); } };
 
-            Log.LogInfo($"{Name} {Version} loaded (read-only).");
+            Log.LogInfo($"{Name} {Version} loaded.");
         }
 
         private void StartServer(bool quiet = false)
@@ -122,6 +126,7 @@ namespace RepoFieldGuide.Companion
             try
             {
                 Tracker.Tick();
+                BingoLink.Tick(server);
 
                 // If the port was busy (e.g. another program), keep retrying quietly.
                 if (LiveLink.Value && (server == null || !server.Running) && Time.unscaledTime >= nextServerRetry)
@@ -133,9 +138,14 @@ namespace RepoFieldGuide.Companion
                 if (Time.unscaledTime >= nextSnapshot)
                 {
                     nextSnapshot = Time.unscaledTime + 0.5f;
-                    var json = Snapshot.BuildJson(Tracker);
-                    if (server != null) server.Latest = json;
+                    var state = Snapshot.Build(Tracker);
+                    var json = Snapshot.Serialize(state);
                     Recorder.Tick(json);
+                    if (server != null)
+                    {
+                        // Bingo-only extras go to the live link, never into recordings or share codes.
+                        server.Latest = Snapshot.AddLiveOnly(state, Tracker) ? Snapshot.Serialize(state) : json;
+                    }
                     panel.LatestJsonLength = json.Length;
                 }
 

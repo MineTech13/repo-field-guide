@@ -3,6 +3,10 @@
 //   node scripts/mock-game.mjs            → cycles level → shop every 20 s
 //   node scripts/mock-game.mjs level|shop → stays on one phase
 //   add --no-stream to act like an older mod without the event stream
+//   add --host to act as the host's mod (what each player saw, for bingo)
+//   add --link <port> to act as one of two players whose mods pass bingo on through the game:
+//     PORT=47381 node scripts/mock-game.mjs level --host --link 47382
+//     PORT=47382 node scripts/mock-game.mjs level --link 47381
 //   node scripts/mock-game.mjs --replay rec.jsonl → plays back a recording from the mod's debug mode
 // Serves http://127.0.0.1:47381/state with the same CORS rules as the mod.
 // To test the site against it, set the port to 47381 in the Game companion section.
@@ -10,13 +14,46 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 // 47381, not 47380: the real companion mod owns 47380 on your PC.
-const PORT = Number(process.env.PORT ?? 47381);
-const ALLOWED = [/^https:\/\/([a-z0-9-]+\.)?repo-field-guide\.pages\.dev$/, /^https:\/\/minetech13\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/];
+const ALLOWED = [/^https:\/\/([a-z0-9-]+\.)?repo-field-guide\.pages\.dev$/, /^https:\/\/minetech13\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/];
 const args = process.argv.slice(2);
+const PORT = Number(args.includes('--port') ? args[args.indexOf('--port') + 1] : (process.env.PORT ?? 47381));
 const fixed = args.find((a) => ['level', 'shop', 'lobbyMenu', 'mainMenu', 'lobby', 'arena'].includes(a));
 // --no-stream: behave like companion 0.1.x (no /events), to test the polling fallback.
 const noStream = args.includes('--no-stream');
 const start = Date.now();
+const host = args.includes('--host');
+const linkPort = args.includes('--link') ? Number(args[args.indexOf('--link') + 1]) : null;
+let myBingo = null; // what the page posted: { room, tag, data }
+let peerBingo = null;
+if (linkPort)
+  setInterval(async () => {
+    try {
+      peerBingo = await (await fetch(`http://127.0.0.1:${linkPort}/bingo-mock`)).json();
+    } catch {
+      peerBingo = null;
+    }
+  }, 500);
+
+/** The extras only the live link carries, like the real mod. */
+const withBingo = (s) => {
+  if (linkPort)
+    s.bingo = {
+      room: myBingo?.room ?? '',
+      players: 2,
+      peers: myBingo && peerBingo?.room === myBingo.room ? [{ tag: peerBingo.tag, data: peerBingo.data }] : [],
+    };
+  if (host) {
+    s.host = true;
+    if (s.phase === 'level') {
+      const t = (Date.now() - start) / 1000;
+      s.crew = [
+        { name: 'You', isLocal: true, dead: false, seen: (s.seen ?? []).map((e) => e.key) },
+        { name: 'Alex', isLocal: false, dead: t > 40, seen: t > 5 ? ['ENEMY.DUCK', 'ENEMY.ELSA'] : [] },
+      ];
+    }
+  }
+  return s;
+};
 
 const level = () => {
   const t = (Date.now() - start) / 1000;
@@ -133,7 +170,9 @@ const frames = replayPath
   : null;
 if (frames) console.log(`replaying ${frames.length} frames from ${replayPath}`);
 
-const state = () => {
+const state = () => withBingo(gameState());
+
+const gameState = () => {
   if (frames?.length) {
     const t = ((Date.now() - start) / 1000) % (frames[frames.length - 1].t + 2);
     let f = frames[0];
@@ -151,11 +190,25 @@ createServer((req, res) => {
   if (origin && ALLOWED.some((r) => r.test(origin))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', '*');
     res.setHeader('Access-Control-Allow-Private-Network', 'true');
   }
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
+  if (req.method === 'POST' && req.url === '/bingo') {
+    if (!origin || !ALLOWED.some((r) => r.test(origin))) return res.writeHead(403).end();
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      myBingo = JSON.parse(body);
+      res.writeHead(204).end();
+    });
+    return;
+  }
+  if (req.url === '/bingo-mock') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(myBingo));
+  }
   if (req.url?.startsWith('/events') && !noStream) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write('retry: 3000\n\n');

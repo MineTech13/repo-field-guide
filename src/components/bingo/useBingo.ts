@@ -121,7 +121,10 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
       },
     });
     hub.current = h;
+    // Tells the mod the page is still here; it drops a card it stops hearing about.
+    const beat = setInterval(() => void h.repost(), 20_000);
     return () => {
+      clearInterval(beat);
       hub.current = null;
       h.close();
     };
@@ -137,7 +140,8 @@ export function useBingo(cfg: Config, code: string, saved: Saved, setSaved: (fn:
           crew: live.crew.map((c) => ({ name: c.name, seen: c.seen, dead: c.dead === true })),
         }
       : null;
-  const hostKey = JSON.stringify(hostContent);
+  // Re-stamped now and then even if nothing changes, so it never looks left over.
+  const hostKey = hostContent && JSON.stringify([hostContent, Math.floor(Date.now() / 300_000)]);
   const myFeed = useMemo<Feed | undefined>(() => (hostContent ? { at: Date.now(), ...hostContent } : undefined), [hostKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Send shortly after your own progress, name or host feed changes.

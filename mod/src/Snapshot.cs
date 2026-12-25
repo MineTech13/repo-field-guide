@@ -18,7 +18,11 @@ namespace RepoFieldGuide.Companion
             .Where(f => f.Name.StartsWith("playerUpgrade") && f.FieldType == typeof(Dictionary<string, int>))
             .ToArray();
 
-        public static string BuildJson(Tracker tracker)
+        public static string BuildJson(Tracker tracker) => Serialize(Build(tracker));
+
+        public static string Serialize(Dictionary<string, object> state) => JsonConvert.SerializeObject(state);
+
+        public static Dictionary<string, object> Build(Tracker tracker)
         {
             var plugin = Plugin.Instance;
             var state = new Dictionary<string, object>
@@ -67,7 +71,52 @@ namespace RepoFieldGuide.Companion
             if (plugin.ShopReader.Value) state["owned"] = Owned();
             if (plugin.ShopReader.Value) state["players"] = Players(plugin.IncludeTeammates.Value);
 
-            return JsonConvert.SerializeObject(state);
+            return state;
+        }
+
+        /// <summary>
+        /// Adds what only the live link carries, for bingo: other companions' cards, and on
+        /// the host, which monsters each player had on screen. True if anything was added.
+        /// </summary>
+        public static bool AddLiveOnly(Dictionary<string, object> state, Tracker tracker)
+        {
+            bool added = false;
+            try
+            {
+                var link = BingoLink.State();
+                if (link != null) { state["bingo"] = link; added = true; }
+
+                if (SemiFunc.IsMasterClientOrSingleplayer())
+                {
+                    state["host"] = true;
+                    added = true;
+                    if (Plugin.Instance.TrackMonsters.Value && SemiFunc.RunIsLevel()) state["crew"] = Crew(tracker);
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogDebug("Bingo data unavailable: " + e.Message);
+            }
+            return added;
+        }
+
+        private static List<object> Crew(Tracker tracker)
+        {
+            var crew = new List<object>();
+            if (GameDirector.instance == null) return crew;
+            foreach (var p in GameDirector.instance.PlayerList)
+            {
+                if (p == null) continue;
+                var name = p.playerName ?? "?";
+                crew.Add(new Dictionary<string, object>
+                {
+                    ["name"] = name,
+                    ["isLocal"] = p.isLocal,
+                    ["dead"] = p.isDisabled,
+                    ["seen"] = tracker.SeenBy(name),
+                });
+            }
+            return crew;
         }
 
         /// <summary>

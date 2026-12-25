@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace RepoFieldGuide.Companion
@@ -26,6 +27,8 @@ namespace RepoFieldGuide.Companion
     internal sealed class Tracker
     {
         private readonly Dictionary<int, Encounter> encounters = new Dictionary<int, Encounter>();
+        /// <summary>Host only: monster keys each player (by name) has had on screen this level.</summary>
+        private readonly Dictionary<string, HashSet<string>> crewSeen = new Dictionary<string, HashSet<string>>();
         private Level lastLevel;
         private int lastLevelsCompleted = -1;
         private float levelStart;
@@ -33,6 +36,8 @@ namespace RepoFieldGuide.Companion
 
         public IEnumerable<Encounter> Encounters => encounters.Values;
         public float LevelTime => Time.time - levelStart;
+
+        public IEnumerable<string> SeenBy(string player) => crewSeen.TryGetValue(player, out var set) ? set : Enumerable.Empty<string>();
 
         public void Tick()
         {
@@ -45,6 +50,7 @@ namespace RepoFieldGuide.Companion
                 lastLevel = run.levelCurrent;
                 lastLevelsCompleted = run.levelsCompleted;
                 encounters.Clear();
+                crewSeen.Clear();
                 Pings.Clear();
                 MapData.ClearMates();
                 levelStart = Time.time;
@@ -58,6 +64,7 @@ namespace RepoFieldGuide.Companion
             if (director == null || director.enemiesSpawned == null) return;
 
             bool spectating = MapData.Spectating;
+            bool host = SemiFunc.IsMasterClientOrSingleplayer();
             foreach (var parent in director.enemiesSpawned)
             {
                 if (parent == null) continue;
@@ -73,11 +80,27 @@ namespace RepoFieldGuide.Companion
                     e0.LastSeenAt = LevelTime;
                 }
 
+                if (host && parent.Spawned && enemy.HasOnScreen && enemy.OnScreen != null) TrackCrew(parent, enemy.OnScreen);
+
                 if (encounters.TryGetValue(parent.GetInstanceID(), out var e))
                 {
                     if (enemy.HasHealth && enemy.Health != null && enemy.Health.healthCurrent <= 0) e.Killed = true;
                     else if (parent.Spawned && e.Killed && enemy.HasHealth && enemy.Health != null && enemy.Health.healthCurrent > 0) e.Killed = false;
                 }
+            }
+        }
+
+        /// <summary>The game tells the host what is on each player's screen.</summary>
+        private void TrackCrew(EnemyParent parent, EnemyOnScreen onScreen)
+        {
+            var key = parent.enemyNameLocalized != null ? parent.enemyNameLocalized.name : null;
+            if (key == null || GameDirector.instance == null) return;
+            foreach (var player in GameDirector.instance.PlayerList)
+            {
+                if (player == null || player.isDisabled || !onScreen.GetOnScreen(player)) continue;
+                var name = player.playerName ?? "?";
+                if (!crewSeen.TryGetValue(name, out var set)) crewSeen[name] = set = new HashSet<string>();
+                set.Add(key);
             }
         }
 

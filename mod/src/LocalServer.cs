@@ -10,9 +10,10 @@ using System.Threading;
 namespace RepoFieldGuide.Companion
 {
     /// <summary>
-    /// Tiny read-only HTTP server on 127.0.0.1 only. Serves the latest snapshot at
-    /// GET /state. Accepts no commands. Only websites in the allow-list get CORS
-    /// access; anything else (other sites) can't read the response.
+    /// Tiny HTTP server on 127.0.0.1 only. Serves the latest snapshot at GET /state.
+    /// The one thing it takes in is POST /bingo: an encrypted bingo card to pass on to
+    /// the other players' companions. Only websites in the allow-list get CORS access;
+    /// anything else (other sites) can't read the response or post a card.
     /// </summary>
     internal sealed class LocalServer
     {
@@ -42,6 +43,10 @@ namespace RepoFieldGuide.Companion
         public volatile bool Running;
         public volatile int Requests;
         public string Error;
+        /// <summary>Last bingo state a page sent: "room|tag|data". Read by the game thread.</summary>
+        public volatile string BingoState;
+        private long bingoAtTicks;
+        public DateTime BingoAt => new DateTime(Interlocked.Read(ref bingoAtTicks), DateTimeKind.Utc);
         /// <summary>Retries after a failed start: only log when it finally works.</summary>
         public bool Quiet;
         public int Port => port;
@@ -121,14 +126,20 @@ namespace RepoFieldGuide.Companion
             var requestLine = reader.ReadLine();
             if (string.IsNullOrEmpty(requestLine)) return;
 
-            string origin = null;
+            string origin = null, host = null, contentType = null;
+            int contentLength = -1;
             string line;
             int headerCount = 0;
             while (!string.IsNullOrEmpty(line = reader.ReadLine()) && headerCount++ < 100)
             {
                 int colon = line.IndexOf(':');
-                if (colon > 0 && line.Substring(0, colon).Trim().Equals("Origin", StringComparison.OrdinalIgnoreCase))
-                    origin = line.Substring(colon + 1).Trim();
+                if (colon <= 0) continue;
+                var key = line.Substring(0, colon).Trim();
+                var value = line.Substring(colon + 1).Trim();
+                if (key.Equals("Origin", StringComparison.OrdinalIgnoreCase)) origin = value;
+                else if (key.Equals("Host", StringComparison.OrdinalIgnoreCase)) host = value;
+                else if (key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)) contentType = value;
+                else if (key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) int.TryParse(value, out contentLength);
             }
 
             var parts = requestLine.Split(' ');
@@ -141,7 +152,7 @@ namespace RepoFieldGuide.Companion
             {
                 cors.Append("Access-Control-Allow-Origin: ").Append(origin).Append("\r\n");
                 cors.Append("Vary: Origin\r\n");
-                cors.Append("Access-Control-Allow-Methods: GET, OPTIONS\r\n");
+                cors.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
                 cors.Append("Access-Control-Allow-Headers: *\r\n");
                 cors.Append("Access-Control-Allow-Private-Network: true\r\n");
             }
@@ -151,9 +162,14 @@ namespace RepoFieldGuide.Companion
                 Write(stream, "204 No Content", cors.ToString(), null, null);
                 return;
             }
+            if (method == "POST" && path == "/bingo")
+            {
+                Receive(stream, reader, cors.ToString(), origin, host, contentType, contentLength);
+                return;
+            }
             if (method != "GET")
             {
-                Write(stream, "405 Method Not Allowed", cors.ToString(), "text/plain", "read-only");
+                Write(stream, "405 Method Not Allowed", cors.ToString(), "text/plain", "not supported");
                 return;
             }
 
@@ -174,6 +190,42 @@ namespace RepoFieldGuide.Companion
                     Write(stream, "404 Not Found", cors.ToString(), "text/plain", "not found");
                     break;
             }
+        }
+
+        /// <summary>
+        /// A bingo card from the website. Refused before the body is read unless it comes from
+        /// an allowed website, is addressed to this PC by name and is small JSON.
+        /// </summary>
+        private void Receive(NetworkStream stream, StreamReader reader, string cors, string origin, string host, string contentType, int length)
+        {
+            bool local = host == "127.0.0.1:" + port || host == "localhost:" + port;
+            if (origin == null || !IsAllowed(origin) || !local)
+            {
+                Write(stream, "403 Forbidden", "", "text/plain", "forbidden");
+                return;
+            }
+            if (contentType == null || !contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) || length <= 0 || length > 65536)
+            {
+                Write(stream, "400 Bad Request", cors, "text/plain", "bad request");
+                return;
+            }
+            var buffer = new char[length];
+            int read = reader.ReadBlock(buffer, 0, length);
+            string state = null;
+            try
+            {
+                var body = Newtonsoft.Json.Linq.JObject.Parse(new string(buffer, 0, read));
+                state = (string)body["room"] + "|" + (string)body["tag"] + "|" + (string)body["data"];
+            }
+            catch (Exception) { /* not JSON: refused below */ }
+            if (!BingoLink.Valid(state))
+            {
+                Write(stream, "400 Bad Request", cors, "text/plain", "bad request");
+                return;
+            }
+            BingoState = state;
+            Interlocked.Exchange(ref bingoAtTicks, DateTime.UtcNow.Ticks);
+            Write(stream, "204 No Content", cors, null, null);
         }
 
         /// <summary>
