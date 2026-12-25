@@ -145,7 +145,7 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
         <Choice label="Re-rolls for squares you hate" value={cfg.rerolls} options={[[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5']]} onChange={(rerolls) => set({ rerolls })} />
 
         <div class="bingo-field">
-          <Toggle label="Spin to reveal wheel squares" checked={cfg.spin} onChange={(spin) => set({ spin })} />
+          <Toggle label="Spin animation for wheel squares" checked={cfg.spin} onChange={(spin) => set({ spin })} />
           <Toggle label="Unfinished combos reset on a new level (except multi-level ones)" checked={cfg.oneLevel} onChange={(oneLevel) => set({ oneLevel })} />
           {cfg.size % 2 === 1 && <Toggle label="Free square in the middle" checked={cfg.free} onChange={(free) => set({ free })} />}
         </div>

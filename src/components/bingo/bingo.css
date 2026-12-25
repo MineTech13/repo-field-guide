@@ -49,7 +49,13 @@
 .sq-nick { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .sq-title { font-weight: 650; font-size: 0.9rem; line-height: 1.2; }
 .sq-pick { font-size: 0.82rem; font-weight: 700; color: var(--accent); }
-.sq-pick.secret { color: var(--muted); }
+/* A wheel square rolling through its options, then landing. */
+.sq-pick.reeling { color: var(--muted); overflow: hidden; max-width: 100%; }
+.sq-pick.reeling > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: sq-roll 0.09s ease-out; }
+.sq-pick.landed { animation: sq-land 0.35s ease-out; }
+@keyframes sq-roll { from { transform: translateY(-80%); opacity: 0.2; } }
+@keyframes sq-land { from { transform: scale(1.45); } }
+@media (prefers-reduced-motion: reduce) { .sq-pick.landed { animation: none; } }
 .sq-foot { display: flex; gap: 4px; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--muted); min-height: 1em; flex-wrap: wrap; }
 .sq-owner { color: var(--text); font-weight: 700; }
 .bingo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }

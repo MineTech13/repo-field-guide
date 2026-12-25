@@ -4,12 +4,11 @@ import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel
 import { BROKER_NAME } from '../../bingo/sync';
 import bingoData from '../../data/bingo.json';
 import { MONSTERS } from '../../data';
+import { Reel } from './Reel';
 import { useBingo, type Bingo, type Player, type Saved } from './useBingo';
 
 const MAP_TAG: Record<string, string> = { MA: 'Manor', MU: 'Museum', A: 'Arctic', D: 'Desert', W: 'Wizard', All: 'Any map' };
 const monsterName = (id?: string) => MONSTERS.find((m) => m.id === id)?.name;
-
-const hidden = (cfg: Config, b: Bingo, g: Goal) => cfg.spin && !!g.pick && b.view[key.spun(g.id)]?.v !== true;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -155,8 +154,9 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
             const own = cfg.mode === 'lockout' && g.id !== 'free' ? players.find((p) => p.id === b.owners[i]) : null;
             const done = cfg.mode === 'lockout' && g.id !== 'free' ? !!own : mine.done[i];
             const rivals = cfg.mode === 'race' ? players.filter((p) => !p.me && p.done[i] && g.id !== 'free') : [];
-            const secret = hidden(cfg, b, g);
             const line = players[0].done[i];
+            // Each wheel lands a little after the one before it.
+            const nth = card.slice(0, i).filter((x) => x.pick).length;
             return (
               <button
                 class={`bingo-sq cat-${g.cat} ${done ? 'done' : ''} ${own ? `p${own.color}` : done && line ? `p${mine.color}` : ''} ${open === i ? 'open' : ''}`}
@@ -165,7 +165,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
               >
                 <span class="sq-nick">{g.nick}</span>
                 <span class="sq-title">{g.title}</span>
-                {g.pick && <span class={`sq-pick ${secret ? 'secret' : ''}`}>{secret ? '🎡 spin' : g.pick}</span>}
+                {g.pick && (cfg.spin ? <Reel key={g.id} pick={g.pick} pool={g.pool ?? []} delay={1100 + nth * 250} /> : <span class="sq-pick">{g.pick}</span>)}
                 <span class="sq-foot">
                   {progressText(b, g)}
                   {own && <span class="sq-owner">{own.me ? 'yours' : own.name}</span>}
@@ -238,7 +238,6 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
   const done = isDone(b.view, g);
   const own = cfg.mode === 'lockout' && g.id !== 'free' ? b.players.find((p) => p.id === b.owners[index]) : null;
   const taken = own && !own.me;
-  const secret = hidden(cfg, b, g);
 
   if (g.id === 'free') return <section class="panel">Free square. It’s yours.</section>;
 
@@ -253,14 +252,7 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
       {g.note && <p class="small">{g.note}</p>}
       {taken && <p class="err-text">🔒 {own.name} got this one first.</p>}
 
-      {g.pick &&
-        (secret ? (
-          <button class="btn primary" onClick={() => b.apply({ [key.spun(g.id)]: true })}>
-            🎡 Spin the wheel
-          </button>
-        ) : (
-          <p class="bingo-pick">{g.pick}</p>
-        ))}
+      {g.pick && <p class="bingo-pick">{g.pick}</p>}
 
       {g.items && (
         <ul class="bingo-items">
@@ -304,7 +296,7 @@ function Detail({ cfg, b, index, rerollsLeft, canReroll, onReroll }: { cfg: Conf
       )}
 
       <div class="bingo-actions">
-        <button class={`btn ${done ? '' : 'primary'}`} disabled={!!taken || secret} onClick={() => b.apply(toggleDone(b.view, g), done ? undefined : `✅ You got ${g.title}.`)}>
+        <button class={`btn ${done ? '' : 'primary'}`} disabled={!!taken} onClick={() => b.apply(toggleDone(b.view, g), done ? undefined : `✅ You got ${g.title}.`)}>
           {done ? 'Untick' : '✓ Done'}
         </button>
         {cfg.rerolls > 0 && !done && !taken && (

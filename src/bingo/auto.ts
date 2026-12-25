@@ -97,7 +97,7 @@ export function applyAuto(
   view: Marks,
   who: Record<string, string>,
   memory: AutoMemory,
-  { collect = 'haul', spin = true, mode }: Partial<Pick<Config, 'collect' | 'spin' | 'mode'>> = {},
+  { collect = 'haul', mode }: Partial<Pick<Config, 'collect' | 'mode'>> = {},
 ): AutoResult {
   const next: AutoMemory = { ...memory };
   const patch: Patch = {};
@@ -131,8 +131,8 @@ export function applyAuto(
 
   for (const g of card) {
     if (isDone(seen, g) || seen[key.done(g.id)]?.v === false) continue;
-    // Wheel squares: only once the wheel has been spun. "Tier 3 replacement" stays manual.
-    if (g.pick && (!spin || seen[key.spun(g.id)]?.v === true)) {
+    // Wheel squares. "Tier 3 replacement" has nothing to match, so it stays manual.
+    if (g.pick) {
       const hit =
         (g.pickKind === 'monster' && !!who[g.pick] && met.has(who[g.pick])) ||
         (g.pickKind === 'valuable' && found.some((f) => valuableMatches(g.pick!, f))) ||

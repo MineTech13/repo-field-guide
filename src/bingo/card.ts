@@ -26,7 +26,7 @@ export interface Config {
   win: Win;
   pen: Penalty;
   rerolls: number;
-  /** Wheel squares stay hidden until spun. */
+  /** Rolled squares spin into place when the card opens. */
   spin: boolean;
   /** Unfinished one-level combos reset when a new level starts. */
   oneLevel: boolean;
@@ -50,6 +50,8 @@ export interface Goal {
   auto?: 'round';
   /** Rolled wheel / gambit result. */
   pick?: string;
+  /** What it was rolled from, for the spin animation. */
+  pool?: string[];
   pickKind?: 'monster' | 'valuable' | 'map';
   maps?: string[];
   note?: string;
@@ -181,14 +183,18 @@ function build(cfg: Config, { cat, raw }: Source, seed: string): Goal {
     if (raw.count) g.target = raw.count;
     g.singleLevel = cfg.oneLevel && (cat !== 'modded' || !raw.multiLevel);
   } else if (cat === 'wheel') {
-    g.pick = pickOne(raw.pool!, rnd);
+    g.pool = raw.pool!;
+    g.pick = pickOne(g.pool, rnd);
     if (raw.hint) g.pickKind = raw.hint as Goal['pickKind'];
   } else {
     if (raw.range) {
       g.target = rollTarget(raw.range, cfg.diff, rnd);
       g.unit = raw.unit;
     }
-    if (raw.pool) g.pick = pickOne(raw.pool, rnd);
+    if (raw.pool) {
+      g.pool = raw.pool;
+      g.pick = pickOne(raw.pool, rnd);
+    }
     if (raw.items) {
       g.items = raw.items;
       g.itemKind = 'map';

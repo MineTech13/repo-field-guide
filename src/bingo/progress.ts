@@ -17,7 +17,6 @@ export const key = {
   done: (g: string) => `d:${g}`,
   item: (g: string, i: number) => `i:${g}:${i}`,
   count: (g: string) => `n:${g}`,
-  spun: (g: string) => `s:${g}`,
   reroll: (index: number, n: number) => `r:${index}:${n}`,
   level: 'lvl',
 };

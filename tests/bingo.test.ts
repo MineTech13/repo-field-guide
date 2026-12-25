@@ -177,12 +177,11 @@ describe('auto-tick from the companion', () => {
     expect(applyAuto(dead, [], {}, DEFAULT_WHO, alive.memory).died).toBe(true);
   });
 
-  it('ticks a spun wheel square, not an unspun one', () => {
+  it('ticks a wheel square once its pick is met', () => {
     const hunter: Goal = { id: 'w', cat: 'wheel', title: 'Specific Monster', nick: 'Hunter', pick: 'Duck', pickKind: 'monster', singleLevel: false };
-    expect(applyAuto(level(), [hunter], {}, DEFAULT_WHO, {}).patch[key.done('w')]).toBeUndefined();
-    expect(applyAuto(level(), [hunter], { [key.spun('w')]: { v: true, t: 1 } }, DEFAULT_WHO, {}).patch[key.done('w')]).toBe(true);
+    expect(applyAuto(level(), [hunter], {}, DEFAULT_WHO, {}).patch[key.done('w')]).toBe(true);
     const map: Goal = { ...hunter, pick: 'Manor', pickKind: 'map' };
-    expect(applyAuto(level(), [map], {}, DEFAULT_WHO, {}, { spin: false }).patch[key.done('w')]).toBe(true);
+    expect(applyAuto(level(), [map], {}, DEFAULT_WHO, {}).patch[key.done('w')]).toBe(true);
   });
 
   it('does not wipe ticks another player already made on the new level', () => {
