@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { MAX_PLAYERS, MODE_HELP, MODE_LABEL, rerollChoice, type Config, type Goal } from '../../bingo/card';
-import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel, setCount, toggleDone, toggleItem } from '../../bingo/progress';
+import { countOf, isDone, itemTicked, itemsDone, key, lossText, resetForNewLevel, setCount, toggleDone, toggleItem, type Marks } from '../../bingo/progress';
 import { BROKER_NAME } from '../../bingo/sync';
 import bingoData from '../../data/bingo.json';
 import { MONSTERS } from '../../data';
@@ -17,15 +17,16 @@ function score(p: Player, cfg: Config): string {
   return cfg.mode === 'lockout' ? squares : `${squares} · ${plural(p.lines, 'line')}`;
 }
 
-function progressText(b: Bingo, g: Goal): string {
-  if (g.items?.length) return `${itemsDone(b.view, g)}/${g.items.length}`;
-  if (g.target != null) return `${countOf(b.view, g)}/${g.target}`;
+function progressText(marks: Marks, g: Goal): string {
+  if (g.items?.length) return `${itemsDone(marks, g)}/${g.items.length}`;
+  if (g.target != null) return `${countOf(marks, g)}/${g.target}`;
   return '';
 }
 
 export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: string; saved: Saved; setSaved: (fn: (s: Saved) => Saved) => void }) {
   const b = useBingo(cfg, code, saved, setSaved);
   const [open, setOpen] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [who, setWho] = useState(false);
   const { mine, players, card } = b;
@@ -38,6 +39,10 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
     );
     setTimeout(() => setCopied(false), 2500);
   };
+
+  // Race and separate cards can be played open or blind.
+  const rivalry = cfg.mode === 'race' || cfg.mode === 'separate';
+  const shown = rivalry && cfg.peek ? players.find((p) => !p.me && p.id === viewing) : undefined;
 
   // ---- who has won ----
   let winner: string | null = null;
@@ -55,10 +60,10 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
   const rerollsUsed = Object.values(b.rerolls).reduce((a, ids) => a + ids.length, 0);
   const rerollsLeft = Math.max(0, cfg.rerolls - rerollsUsed);
   const reroll = (index: number) => {
-    const id = rerollChoice(cfg, saved.id, card, b.rerolls);
+    const id = rerollChoice(cfg, mine.id, card, b.rerolls);
     if (id) b.apply({ [key.reroll(index, (b.rerolls[index]?.length ?? 0) + 1)]: id }, `🎲 Re-rolled ${card[index].title}.`);
   };
-  const spare = rerollChoice(cfg, saved.id, card, b.rerolls, () => 0) != null;
+  const spare = rerollChoice(cfg, mine.id, card, b.rerolls, () => 0) != null;
 
   return (
     <div class="bingo">
@@ -162,11 +167,12 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
       {who && <WhosWho b={b} setSaved={setSaved} />}
 
       <div class="bingo-layout">
+        <div class="bingo-main">
         <div class={`bingo-grid ${cfg.size > 5 ? 'wide' : ''}`} style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(var(--sq-min, 0px), 1fr))` }}>
           {card.map((g, i) => {
             const own = cfg.mode === 'lockout' && g.id !== 'free' ? players.find((p) => p.id === b.owners[i]) : null;
             const done = cfg.mode === 'lockout' && g.id !== 'free' ? !!own : mine.done[i];
-            const rivals = cfg.mode === 'race' ? players.filter((p) => !p.me && p.done[i] && g.id !== 'free') : [];
+            const rivals = cfg.mode === 'race' && cfg.peek ? players.filter((p) => !p.me && p.done[i] && g.id !== 'free') : [];
             const line = players[0].done[i];
             // Each wheel lands a little after the one before it.
             const nth = card.slice(0, i).filter((x) => x.pick).length;
@@ -180,7 +186,7 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
                 <span class="sq-title">{g.title}</span>
                 {g.pick && (cfg.spin ? <Reel key={g.id} pick={g.pick} pool={g.pool ?? []} delay={1100 + nth * 250} /> : <span class="sq-pick">{g.pick}</span>)}
                 <span class="sq-foot">
-                  {progressText(b, g)}
+                  {progressText(b.view, g)}
                   {own && <span class="sq-owner">{own.me ? 'yours' : own.name}</span>}
                   {rivals.map((p) => (
                     <span class={`dot p${p.color}`} title={`${p.name} has it`} />
@@ -189,6 +195,28 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
               </button>
             );
           })}
+        </div>
+
+        {shown && (
+          <section class="bingo-theirs">
+            <h3>
+              <span class={`dot p${shown.color}`} /> {shown.name}’s card
+              <button class="icon-btn" aria-label="Close their card" onClick={() => setViewing(null)}>
+                ✕
+              </button>
+            </h3>
+            <div class={`bingo-grid ${cfg.size > 5 ? 'wide' : ''}`} style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(var(--sq-min, 0px), 1fr))` }}>
+              {shown.card.map((g, i) => (
+                <div class={`bingo-sq read-only ${shown.done[i] ? `done p${shown.color}` : ''}`}>
+                  <span class="sq-nick">{g.nick}</span>
+                  <span class="sq-title">{g.title}</span>
+                  {g.pick && <span class="sq-pick">{g.pick}</span>}
+                  <span class="sq-foot">{progressText(shown.marks, g)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         </div>
 
         <aside class="bingo-side">
@@ -218,15 +246,19 @@ export function Board({ cfg, code, saved, setSaved }: { cfg: Config; code: strin
                     ✕
                   </button>
                 )}
-                {!p.me && (cfg.mode === 'separate' || cfg.mode === 'race') && (
-                  <div class="bingo-mini" style={{ gridTemplateColumns: `repeat(${cfg.size}, 1fr)` }}>
-                    {p.card.map((g, i) => (
-                      <span class={p.done[i] ? `p${p.color}` : ''} title={g.title} />
-                    ))}
-                  </div>
+                {!p.me && rivalry && cfg.peek && (
+                  <button class="bingo-peek" aria-expanded={viewing === p.id} onClick={() => setViewing(viewing === p.id ? null : p.id)}>
+                    <span class="bingo-mini" style={{ gridTemplateColumns: `repeat(${cfg.size}, 1fr)` }}>
+                      {p.card.map((g, i) => (
+                        <span class={p.done[i] ? `p${p.color}` : ''} title={g.title} />
+                      ))}
+                    </span>
+                    <span class="small">{viewing === p.id ? 'Hide card' : 'View card'}</span>
+                  </button>
                 )}
               </div>
             ))}
+            {rivalry && !cfg.peek && players.length > 1 && <p class="muted small">Cards are hidden in this game. You only see the score.</p>}
             {b.synced && players.length === 1 && <p class="muted small">Send the invite link to your buddy. They show up here.</p>}
           </section>
 

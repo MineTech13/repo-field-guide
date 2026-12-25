@@ -187,6 +187,9 @@ function Setup({ saved, setSaved }: { saved: Saved; setSaved: (fn: (s: Saved) =>
         )}
         {cfg.mode !== 'lockout' && <Choice label="To win" value={cfg.win} options={[[1, '1 line'], [2, '2 lines'], [3, '3 lines'], ['all', 'Blackout']]} onChange={(win) => set({ win })} />}
         <Choice label="Numbers (doors, lids, rounds…)" value={cfg.diff} options={[['chill', 'Chill'], ['normal', 'Full range'], ['chaos', 'Chaos']]} onChange={(diff) => set({ diff })} />
+        {(cfg.mode === 'race' || cfg.mode === 'separate') && (
+          <Choice label="Other players’ cards" value={cfg.peek ? 'show' : 'hide'} options={[['show', 'Visible'], ['hide', 'Hidden']]} onChange={(v) => set({ peek: v === 'show' })} />
+        )}
         {cfg.mode !== 'solo' && <Choice label="Auto-tick from (companion mod)" value={cfg.feed} options={[['own', 'Each player’s own mod'], ['host', 'The host’s mod is enough']]} onChange={(feed) => set({ feed })} />}
         <Choice label="Auto-tick valuables when (companion mod)" value={cfg.collect} options={[['haul', 'They’re in the extraction'], ['found', 'You find them']]} onChange={(collect) => set({ collect })} />
         <Choice label="When you die" value={cfg.pen} options={[['off', 'Nothing'], ['random', 'Lose a random one'], ['choose', 'Choose one to lose']]} onChange={(pen) => set({ pen })} />

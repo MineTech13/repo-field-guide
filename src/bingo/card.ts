@@ -35,6 +35,8 @@ export interface Config {
   oneLevel: boolean;
   /** When auto-tick counts a valuable: once it's in the extraction, or as soon as you find it. */
   collect: 'haul' | 'found';
+  /** Race and separate cards: whether you can see the others' cards. */
+  peek: boolean;
   /** Auto-tick from each player's own companion mod, or from what the host's mod saw. */
   feed: 'own' | 'host';
 }
@@ -74,7 +76,7 @@ export const MODE_HELP: Record<Mode, string> = {
   coop: 'One card. Everyone’s ticks fill it together, live.',
   race: 'Same card, everyone ticks their own. First to the win target.',
   lockout: 'Same card. A square belongs to whoever completes it first; most squares wins. Auto-tick leaves team-wide goals (valuables, rounds, map order) for you to claim by hand.',
-  separate: 'Everyone gets a different card and can watch the others.',
+  separate: 'Everyone gets a different card.',
   solo: 'Same card from the link, each device on its own. Nothing is sent anywhere.',
 };
 
@@ -109,6 +111,7 @@ export const defaultConfig = (id: string): Config => ({
   oneLevel: true,
   collect: 'haul',
   feed: 'own',
+  peek: true,
 });
 
 // ---- seeded randomness ----
@@ -288,6 +291,7 @@ export function decodeConfig(code: string): Config | null {
       oneLevel: raw.oneLevel !== false,
       collect: one(raw.collect, ['haul', 'found'] as const, d.collect),
       feed: one(raw.feed, ['own', 'host'] as const, d.feed),
+      peek: raw.peek !== false,
     };
   } catch {
     return null;

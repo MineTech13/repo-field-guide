@@ -72,6 +72,12 @@ describe('card', () => {
     expect(decodeConfig(encodeConfig(cfg({ size: 99, rows: 0 })))).toMatchObject({ size: 5, rows: 5 });
   });
 
+  it('keeps the card-visibility choice in the link, visible unless said otherwise', () => {
+    expect(decodeConfig(encodeConfig(cfg({ peek: false })))!.peek).toBe(false);
+    const { peek: _peek, ...old } = cfg({});
+    expect(decodeConfig(encodeConfig(old as Config))!.peek).toBe(true);
+  });
+
   it('re-rolls one square without ever changing another', () => {
     for (let n = 0; n < 60; n++) {
       const c = cfg({ id: `seedseed${1000 + n}` });
