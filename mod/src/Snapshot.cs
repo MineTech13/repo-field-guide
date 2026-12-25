@@ -90,7 +90,11 @@ namespace RepoFieldGuide.Companion
                 {
                     state["host"] = true;
                     added = true;
-                    if (Plugin.Instance.TrackMonsters.Value && SemiFunc.RunIsLevel()) state["crew"] = Crew(tracker);
+                    if (Plugin.Instance.TrackMonsters.Value && SemiFunc.RunIsLevel())
+                    {
+                        state["crew"] = Crew(tracker);
+                        state["crewKilled"] = tracker.CrewKilled;
+                    }
                 }
             }
             catch (Exception e)

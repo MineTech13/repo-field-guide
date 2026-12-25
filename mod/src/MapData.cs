@@ -358,7 +358,7 @@ namespace RepoFieldGuide.Companion
             return list;
         }
 
-        private static string CleanName(string n)
+        internal static string CleanName(string n)
         {
             if (string.IsNullOrEmpty(n)) return "Valuable";
             n = n.Replace("(Clone)", "").Trim();

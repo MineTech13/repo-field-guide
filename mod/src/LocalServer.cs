@@ -178,6 +178,11 @@ namespace RepoFieldGuide.Companion
                 case "/state":
                     Write(stream, "200 OK", cors.ToString(), "application/json", Latest);
                     break;
+                case "/content":
+                    var list = Content.Request();
+                    if (list != null) Write(stream, "200 OK", cors.ToString(), "application/json", list);
+                    else Write(stream, "503 Service Unavailable", cors.ToString(), "text/plain", "game busy");
+                    break;
                 case "/events":
                     Stream(stream, cors.ToString());
                     break;

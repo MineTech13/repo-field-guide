@@ -19,7 +19,7 @@ namespace RepoFieldGuide.Companion
     {
         public const string Guid = "minetech13.repofieldguide.companion";
         public const string Name = "R.E.P.O. Field Guide Companion";
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
 
         internal static Plugin Instance { get; private set; }
         internal static ManualLogSource Log { get; private set; }
@@ -127,6 +127,7 @@ namespace RepoFieldGuide.Companion
             {
                 Tracker.Tick();
                 BingoLink.Tick(server);
+                Content.Tick();
 
                 // If the port was busy (e.g. another program), keep retrying quietly.
                 if (LiveLink.Value && (server == null || !server.Running) && Time.unscaledTime >= nextServerRetry)

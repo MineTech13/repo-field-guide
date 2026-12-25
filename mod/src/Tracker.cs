@@ -37,6 +37,10 @@ namespace RepoFieldGuide.Companion
         public IEnumerable<Encounter> Encounters => encounters.Values;
         public float LevelTime => Time.time - levelStart;
 
+        /// <summary>Host only: monsters someone had seen that are dead.</summary>
+        private readonly HashSet<string> crewKilled = new HashSet<string>();
+        public IEnumerable<string> CrewKilled => crewKilled;
+
         public IEnumerable<string> SeenBy(string player) => crewSeen.TryGetValue(player, out var set) ? set : Enumerable.Empty<string>();
 
         public void Tick()
@@ -51,6 +55,7 @@ namespace RepoFieldGuide.Companion
                 lastLevelsCompleted = run.levelsCompleted;
                 encounters.Clear();
                 crewSeen.Clear();
+                crewKilled.Clear();
                 Pings.Clear();
                 MapData.ClearMates();
                 levelStart = Time.time;
@@ -81,19 +86,26 @@ namespace RepoFieldGuide.Companion
                 }
 
                 if (host && parent.Spawned && enemy.HasOnScreen && enemy.OnScreen != null) TrackCrew(parent, enemy.OnScreen);
+                if (host && IsDead(enemy) && crewSeen.Values.Any(set => set.Contains(CrewKey(parent)))) crewKilled.Add(CrewKey(parent));
 
                 if (encounters.TryGetValue(parent.GetInstanceID(), out var e))
                 {
-                    if (enemy.HasHealth && enemy.Health != null && enemy.Health.healthCurrent <= 0) e.Killed = true;
-                    else if (parent.Spawned && e.Killed && enemy.HasHealth && enemy.Health != null && enemy.Health.healthCurrent > 0) e.Killed = false;
+                    // Only the host's health number counts down; "dead" is what everyone is told.
+                    if (IsDead(enemy)) e.Killed = true;
+                    else if (parent.Spawned && e.Killed && enemy.HasHealth && enemy.Health != null) e.Killed = false;
                 }
             }
         }
 
+        /// <summary>Modded monsters may have no localization key: their name does then.</summary>
+        private static string CrewKey(EnemyParent parent) => parent.enemyNameLocalized != null ? parent.enemyNameLocalized.name : parent.enemyName ?? "?";
+
+        private static bool IsDead(Enemy enemy) => enemy.HasHealth && enemy.Health != null && (enemy.Health.dead || enemy.Health.healthCurrent <= 0);
+
         /// <summary>The game tells the host what is on each player's screen.</summary>
         private void TrackCrew(EnemyParent parent, EnemyOnScreen onScreen)
         {
-            var key = parent.enemyNameLocalized != null ? parent.enemyNameLocalized.name : null;
+            var key = CrewKey(parent);
             if (key == null || GameDirector.instance == null) return;
             foreach (var player in GameDirector.instance.PlayerList)
             {

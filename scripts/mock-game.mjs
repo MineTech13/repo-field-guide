@@ -205,6 +205,16 @@ createServer((req, res) => {
     });
     return;
   }
+  if (req.url === '/content') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(
+      JSON.stringify({
+        monsters: [{ name: 'Clown', key: 'ENEMY.BEAMER' }, { name: 'Mock Modded Beast', key: null }],
+        valuables: ['Diamond', 'Mock Modded Lamp'],
+        maps: ['Museum of Human Art', 'Mock Backrooms'],
+      }),
+    );
+  }
   if (req.url === '/bingo-mock') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(myBingo));
